@@ -170,6 +170,7 @@ describe('production configuration', () => {
     WEB_URL: 'https://app.example.com',
     AUTHKIT_DOMAIN: AUTHKIT,
     MCP_RESOURCE_URL: MCP_URL,
+    BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_example',
   };
 
   it('is valid with WorkOS settings', () => {
@@ -182,12 +183,19 @@ describe('production configuration', () => {
     );
   });
 
-  it.each(['AUTHKIT_DOMAIN', 'WORKOS_API_KEY', 'WORKOS_COOKIE_PASSWORD', 'WEB_URL'])(
-    'requires %s',
-    (key) => {
-      expect(() => loadConfig({ ...production, [key]: '' })).toThrow(new RegExp(key));
-    },
-  );
+  it('refuses test images', () => {
+    expect(() => loadConfig({ ...production, IMAGE_FIXTURES: 'true' })).toThrow(/IMAGE_FIXTURES/);
+  });
+
+  it.each([
+    'AUTHKIT_DOMAIN',
+    'WORKOS_API_KEY',
+    'WORKOS_COOKIE_PASSWORD',
+    'WEB_URL',
+    'BLOB_READ_WRITE_TOKEN',
+  ])('requires %s', (key) => {
+    expect(() => loadConfig({ ...production, [key]: '' })).toThrow(new RegExp(key));
+  });
 
   it('refuses a short cookie password', () => {
     expect(() => loadConfig({ ...production, WORKOS_COOKIE_PASSWORD: 'short' })).toThrow(

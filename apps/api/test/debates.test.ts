@@ -9,7 +9,8 @@ import {
 } from '@app/shared';
 import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
-import { bearer, createTestApp, unique, uniqueUserId } from './helpers.ts';
+import { gradientPng } from '../src/features/images/image-fixtures.ts';
+import { bearer, createTestApp, TEST_IMAGE_URL, unique, uniqueUserId } from './helpers.ts';
 
 const { app, db } = createTestApp();
 
@@ -288,7 +289,10 @@ describe('things API', () => {
     const debate = await startDebate(auth);
     const thing = await addThing(auth, debate, unique('Tart'), 'a');
 
-    for (const body of [{ name: '', side: 'a' }, { name: unique('Pasty') }]) {
+    for (const body of [
+      { name: '', side: 'a' },
+      { name: unique('Pasty'), side: 'c' },
+    ]) {
       const res = await request(app)
         .post(`/debates/${debate.slug}/things`)
         .set('Authorization', auth)
@@ -335,5 +339,153 @@ describe('stats API', () => {
       mostB: tally(quiche, 0, 4),
       mostDivisive: tally(jaffa, 2, 2),
     });
+  });
+});
+
+describe('adding without voting', () => {
+  it('adds a thing with no votes, which is still listed', async () => {
+    const auth = await asNewUser();
+    const debate = await startDebate(auth);
+    const name = unique('Trifle');
+
+    const res = await request(app)
+      .post(`/debates/${debate.slug}/things`)
+      .set('Authorization', auth)
+      .send({ name })
+      .expect(201);
+    const thing = ThingSchema.parse(res.body);
+
+    expect(thing).toMatchObject({ name, aVotes: 0, bVotes: 0, myVote: null, imageUrl: null });
+    expect(await listThings(auth, debate)).toContainEqual(thing);
+    expect((await stats(auth, debate)).totals).toMatchObject({ things: 1, votes: 0 });
+  });
+});
+
+describe('thing pictures', () => {
+  /** The stored copy's file name, as the test app serves it at /images/<name>. */
+  const storedName = (url: string) => new URL(url).pathname.replace('/api/images/', '');
+
+  function addWithImage(auth: string, debate: Debate, body: object) {
+    return request(app)
+      .post(`/debates/${debate.slug}/things`)
+      .set('Authorization', auth)
+      .send(body);
+  }
+
+  it('keeps its own copy of the picture, credited to its source', async () => {
+    const auth = await asNewUser();
+    const debate = await startDebate(auth);
+    const name = unique('Trifle');
+    const sourceUrl = 'https://example.com/recipes/trifle';
+
+    const res = await addWithImage(auth, debate, {
+      name,
+      side: 'a',
+      imageUrl: TEST_IMAGE_URL,
+      sourceUrl,
+    }).expect(201);
+    const thing = ThingSchema.parse(res.body);
+
+    expect(thing).toMatchObject({ name, aVotes: 1, myVote: 'a', sourceUrl });
+    // Stored shrunk, as WebP (see image-resize.ts), not as the original PNG.
+    expect(thing.imageUrl).toMatch(/^http:\/\/localhost:5173\/api\/images\/[\w-]+\.webp$/);
+    const image = await request(app)
+      .get(`/images/${storedName(thing.imageUrl ?? '')}`)
+      .expect(200);
+    expect(image.headers['content-type']).toBe('image/webp');
+    const stored = Buffer.from(image.body as Buffer);
+    expect(stored.length).toBeGreaterThan(0);
+    expect(stored.length).toBeLessThan(gradientPng().length);
+
+    // Anyone reading the debate sees the picture.
+    const things = await request(app).get(`/debates/${debate.slug}/things`).expect(200);
+    expect(ThingSchema.array().parse(things.body)).toContainEqual({ ...thing, myVote: null });
+  });
+
+  it("refuses a picture for a name that's taken, leaving that thing as it was", async () => {
+    const auth = await asNewUser();
+    const debate = await startDebate(auth);
+    const name = unique('Trifle');
+    const existing = await addThing(auth, debate, name, 'b');
+
+    const res = await addWithImage(auth, debate, {
+      name: `  ${name.toUpperCase()} `,
+      imageUrl: TEST_IMAGE_URL,
+    }).expect(409);
+
+    expect(ApiErrorSchema.parse(res.body).error.code).toBe('conflict');
+    expect(await listThings(auth, debate)).toContainEqual(existing);
+  });
+
+  it("adds nothing when the picture can't be used", async () => {
+    const auth = await asNewUser();
+    const debate = await startDebate(auth);
+    for (const imageUrl of [
+      'https://images.example/page.html',
+      'https://images.example/missing.png',
+      'https://images.example/to-private',
+      'https://169.254.169.254/latest/meta-data',
+    ]) {
+      const name = unique('Trifle');
+      const res = await addWithImage(auth, debate, { name, side: 'a', imageUrl }).expect(422);
+      expect(ApiErrorSchema.parse(res.body).error.code).toBe('image_unavailable');
+      expect((await listThings(auth, debate)).map((t) => t.name)).not.toContain(name);
+    }
+  });
+
+  it('rejects an image URL that is not https, or a source without an image', async () => {
+    const auth = await asNewUser();
+    const debate = await startDebate(auth);
+    await addWithImage(auth, debate, {
+      name: unique('Trifle'),
+      imageUrl: 'http://images.example/cake.png',
+    }).expect(400);
+    await addWithImage(auth, debate, {
+      name: unique('Trifle'),
+      sourceUrl: 'https://example.com/recipes/trifle',
+    }).expect(400);
+  });
+});
+
+describe('removing things', () => {
+  it('lets whoever added a thing remove it, with its picture and votes', async () => {
+    const auth = await asNewUser();
+    const other = await asNewUser();
+    const debate = await startDebate(auth);
+    const res = await request(app)
+      .post(`/debates/${debate.slug}/things`)
+      .set('Authorization', auth)
+      .send({ name: unique('Trifle'), side: 'a', imageUrl: TEST_IMAGE_URL })
+      .expect(201);
+    const thing = ThingSchema.parse(res.body);
+    await vote(other, thing.id, 'b');
+    const imagePath = new URL(thing.imageUrl ?? '').pathname.replace('/api', '');
+
+    await request(app).delete(`/things/${thing.id}`).set('Authorization', auth).expect(204);
+
+    await request(app).get(`/things/${thing.id}`).expect(404);
+    await request(app).get(imagePath).expect(404);
+    expect((await stats(auth, debate)).totals).toMatchObject({ things: 0, votes: 0 });
+  });
+
+  it('refuses anyone else', async () => {
+    const auth = await asNewUser();
+    const debate = await startDebate(auth);
+    const thing = await addThing(auth, debate, unique('Trifle'), 'a');
+
+    const res = await request(app)
+      .delete(`/things/${thing.id}`)
+      .set('Authorization', await asNewUser())
+      .expect(403);
+    expect(ApiErrorSchema.parse(res.body).error.code).toBe('forbidden');
+    await request(app).delete(`/things/${thing.id}`).expect(401);
+    await request(app).get(`/things/${thing.id}`).expect(200);
+  });
+
+  it('returns 404 for a missing thing', async () => {
+    await request(app)
+      .delete('/things/2147483000')
+      .set('Authorization', await asNewUser())
+      .expect(404);
   });
 });

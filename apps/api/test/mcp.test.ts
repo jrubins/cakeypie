@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mcpMetadataRouter } from '../src/features/mcp/mcp.routes.ts';
 import { errorHandler } from '../src/middleware/error-handler.ts';
-import { bearer, createTestApp, unique, uniqueUserId } from './helpers.ts';
+import { bearer, createTestApp, TEST_IMAGE_URL, unique, uniqueUserId } from './helpers.ts';
 
 const AUTHKIT = 'https://example.authkit.app';
 const { app, db } = createTestApp({ AUTHKIT_DOMAIN: AUTHKIT });
@@ -51,6 +51,7 @@ describe('MCP endpoint', () => {
         'vote',
         'withdraw_vote',
         'get_stats',
+        'remove_thing',
       ]),
     );
     await client.close();
@@ -104,6 +105,61 @@ describe('MCP endpoint', () => {
 
     await alice.close();
     await bob.close();
+  });
+
+  it('adds a picture without voting, lists it, and lets only its adder remove it', async () => {
+    const alice = await connect(uniqueUserId());
+    const bob = await connect(uniqueUserId());
+    const started = await alice.callTool({
+      name: 'start_debate',
+      arguments: { sideA: unique('Cake').slice(0, 40), sideB: 'Pie' },
+    });
+    const { slug } = DebateSchema.parse(started.structuredContent);
+    const name = unique('Battenberg');
+    const sourceUrl = 'https://example.com/battenberg';
+
+    const added = await alice.callTool({
+      name: 'add_thing',
+      arguments: { slug, name, imageUrl: TEST_IMAGE_URL, sourceUrl },
+    });
+    const thing = ThingSchema.parse(added.structuredContent);
+    expect(thing).toMatchObject({ name, aVotes: 0, bVotes: 0, myVote: null, sourceUrl });
+    expect(thing.imageUrl).toMatch(/\/api\/images\/[\w-]+\.webp$/);
+
+    const listed = await bob.callTool({ name: 'list_things', arguments: { slug } });
+    expect(
+      z.object({ things: ThingSchema.array() }).parse(listed.structuredContent).things,
+    ).toContainEqual(thing);
+
+    const refused = await bob.callTool({ name: 'remove_thing', arguments: { id: thing.id } });
+    expect(refused.isError).toBe(true);
+    const removed = await alice.callTool({ name: 'remove_thing', arguments: { id: thing.id } });
+    expect(removed.structuredContent).toEqual({ removed: thing.id });
+    const after = await bob.callTool({ name: 'list_things', arguments: { slug } });
+    expect(
+      z
+        .object({ things: ThingSchema.array() })
+        .parse(after.structuredContent)
+        .things.map((t) => t.id),
+    ).not.toContain(thing.id);
+
+    await alice.close();
+    await bob.close();
+  });
+
+  it("reports a picture that can't be downloaded, or a credit without one", async () => {
+    const client = await connect(uniqueUserId());
+    for (const extra of [
+      { imageUrl: 'https://images.example/page.html' },
+      { sourceUrl: 'https://example.com/battenberg' },
+    ]) {
+      const result = await client.callTool({
+        name: 'add_thing',
+        arguments: { slug: 'cake-vs-pie', name: unique('Battenberg'), ...extra },
+      });
+      expect(result.isError).toBe(true);
+    }
+    await client.close();
   });
 
   it('reports invalid tool input as an error result', async () => {

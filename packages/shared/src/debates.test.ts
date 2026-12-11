@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CreateDebateSchema,
+  CreateThingSchema,
   DebateSlugParamsSchema,
   debateSlug,
   normalizeName,
@@ -35,6 +36,45 @@ describe('CreateDebateSchema', () => {
   it('refuses the same side twice', () => {
     const result = CreateDebateSchema.safeParse({ sideA: 'Pie', sideB: ' pie' });
     expect(result.error?.issues[0]?.message).toBe('Pick two different sides');
+  });
+});
+
+describe('CreateThingSchema', () => {
+  it('needs only a name: the side and image are optional', () => {
+    expect(CreateThingSchema.parse({ name: ' Trifle ' })).toEqual({ name: 'Trifle' });
+  });
+
+  it('takes an https image with an http(s) source page', () => {
+    const thing = {
+      name: 'Trifle',
+      side: 'a',
+      imageUrl: 'https://example.com/trifle.jpg',
+      sourceUrl: 'http://example.com/recipes/trifle',
+    };
+    expect(CreateThingSchema.parse(thing)).toEqual(thing);
+  });
+
+  it('refuses images that are not https', () => {
+    for (const imageUrl of ['http://example.com/a.png', 'ftp://example.com/a.png', 'a.png']) {
+      expect(CreateThingSchema.safeParse({ name: 'Trifle', imageUrl }).success).toBe(false);
+    }
+  });
+
+  it('refuses source links that are not web pages', () => {
+    const result = CreateThingSchema.safeParse({
+      name: 'Trifle',
+      imageUrl: 'https://example.com/a.png',
+      sourceUrl: 'javascript:alert(1)',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('refuses a source without an image', () => {
+    const result = CreateThingSchema.safeParse({
+      name: 'Trifle',
+      sourceUrl: 'https://example.com/recipes/trifle',
+    });
+    expect(result.error?.issues[0]?.path).toEqual(['sourceUrl']);
   });
 });
 

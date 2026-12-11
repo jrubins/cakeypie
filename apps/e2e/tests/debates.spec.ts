@@ -127,6 +127,41 @@ test.describe('debate page', () => {
   });
 });
 
+test('shows pictures above the vote buttons, and things nobody has voted on', async ({
+  page,
+  api,
+  capture,
+}) => {
+  const debate = await startDebate(api);
+  const pictured = unique('Victoria sponge');
+  const plain = unique('Bakewell tart');
+  await api.post(`/debates/${debate.slug}/things`, { data: { name: plain } });
+  await api.post(`/debates/${debate.slug}/things`, {
+    data: {
+      name: pictured,
+      side: 'a',
+      imageUrl: 'https://images.example/cake.png',
+      sourceUrl: 'https://www.example.com/recipes/victoria-sponge',
+    },
+  });
+
+  await page.goto(`/d/${debate.slug}`);
+
+  const card = page.getByRole('article', { name: pictured });
+  const image = card.getByRole('img', { name: pictured });
+  await expect(image).toBeVisible();
+  // The picture loaded (the site's own copy), rather than showing a broken image.
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(480);
+  await expect(card.getByRole('link', { name: 'example.com' })).toHaveAttribute(
+    'href',
+    'https://www.example.com/recipes/victoria-sponge',
+  );
+  const unvoted = page.getByRole('article', { name: plain });
+  await expect(unvoted.getByText('No votes yet. Be the first.')).toBeVisible();
+  await expect(unvoted.getByRole('img', { name: plain })).toHaveCount(0);
+  await capture('debate-with-image');
+});
+
 test('stats page sums up the votes', async ({ page, api, playwright, capture }) => {
   const debate = await startDebate(api);
   const cheesecake = await addThing(api, debate, 'Cheesecake', 'a');

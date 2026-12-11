@@ -14,8 +14,9 @@ interface ThingCardProps {
 }
 
 /**
- * One thing in a debate: a button per side (pressed for the user's vote; pressing it again
- * takes the vote back), the split so far and, once the user has voted, how many agree.
+ * One thing in a debate: its picture (if it has one, credited to the page it came from), a
+ * button per side (pressed for the user's vote; pressing it again takes the vote back), the
+ * split so far and, once the user has voted, how many agree.
  */
 export function ThingCard({ thing, sideA, sideB, onVote, disabled }: ThingCardProps) {
   const total = thing.aVotes + thing.bVotes;
@@ -38,8 +39,32 @@ export function ThingCard({ thing, sideA, sideB, onVote, disabled }: ThingCardPr
   return (
     <article
       aria-labelledby={`thing-${thing.id}`}
-      className="bg-card space-y-3 rounded-xl border px-4 py-3"
+      className="bg-card space-y-3 overflow-hidden rounded-xl border px-4 py-3"
     >
+      {thing.imageUrl ? (
+        <div className="-mx-4 -mt-3">
+          <img
+            src={thing.imageUrl}
+            alt={thing.name}
+            loading="lazy"
+            decoding="async"
+            className="bg-muted aspect-[16/10] max-h-72 w-full object-contain"
+          />
+          {thing.sourceUrl ? (
+            <p className="text-muted-foreground px-4 pt-1 text-right text-xs">
+              Image:{' '}
+              <a
+                href={thing.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="hover:text-foreground underline underline-offset-2"
+              >
+                {hostname(thing.sourceUrl)}
+              </a>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <h3 id={`thing-${thing.id}`} className="mr-auto font-medium break-words">
           {thing.name}
@@ -87,6 +112,11 @@ export function ThingCard({ thing, sideA, sideB, onVote, disabled }: ThingCardPr
       </p>
     </article>
   );
+}
+
+/** The site an image came from, for its credit: "en.wikipedia.org", without "www.". */
+function hostname(url: string): string {
+  return new URL(url).hostname.replace(/^www\./, '');
 }
 
 function agreement(percent: number, total: number): string {

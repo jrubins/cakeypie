@@ -51,15 +51,57 @@ export const ThingSchema = z.object({
   aVotes: z.number().int().nonnegative(),
   bVotes: z.number().int().nonnegative(),
   myVote: SideSchema.nullable(),
+  /** The thing's picture (the site's own copy), if it has one. Its name is the caption. */
+  imageUrl: z.string().nullable(),
+  /** The page the picture came from, credited under it. */
+  sourceUrl: z.string().nullable(),
 });
 export type Thing = z.infer<typeof ThingSchema>;
 
-/** POST /debates/:slug/things: add a thing (or find the one already called that) and vote. */
-export const CreateThingSchema = z.object({
-  name: z.string().trim().min(1, 'Name is required').max(80, 'Keep it under 80 characters'),
-  side: SideSchema,
-});
+/** The image types a thing's picture can be. */
+export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
+/** The largest picture accepted, in bytes (10 MB). */
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+const webUrl = (protocol: RegExp, message: string) =>
+  z.url({ protocol, error: message }).max(2048, 'Keep URLs under 2048 characters');
+
+/**
+ * POST /debates/:slug/things: add a thing (or find the one already called that), with the
+ * adder's vote if they give a side.
+ */
+const thingName = z
+  .string()
+  .trim()
+  .min(1, 'Name is required')
+  .max(80, 'Keep it under 80 characters')
+  .describe('What to vote on. Also the caption and alt text of its image.');
+
+export const CreateThingSchema = z
+  .object({
+    name: thingName,
+    side: SideSchema.optional().describe(
+      "The adder's vote. Leave it out to add the thing without voting.",
+    ),
+    imageUrl: webUrl(/^https$/, 'Use an https:// image URL')
+      .optional()
+      .describe(
+        'An https URL of a JPEG, PNG, WebP or GIF image (up to 10 MB). The site downloads ' +
+          'and keeps its own copy.',
+      ),
+    sourceUrl: webUrl(/^https?$/, 'Use an http:// or https:// URL')
+      .optional()
+      .describe('The page the image came from, shown as a credit link under it.'),
+  })
+  .refine((t) => t.sourceUrl === undefined || t.imageUrl !== undefined, {
+    message: 'A source is the credit for an image: give an imageUrl too',
+    path: ['sourceUrl'],
+  });
 export type CreateThing = z.infer<typeof CreateThingSchema>;
+
+/** The web app's add form: a name, and the side the adder votes for (always given there). */
+export const AddThingWithVoteSchema = z.object({ name: thingName, side: SideSchema });
+export type AddThingWithVote = z.infer<typeof AddThingWithVoteSchema>;
 
 /** PUT /things/:id/vote: cast or change the signed-in user's vote. */
 export const CastVoteSchema = z.object({ side: SideSchema });

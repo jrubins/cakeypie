@@ -56,6 +56,9 @@ apps/api/src/
   auth/                   web sessions (cookie), token verification (MCP, test), requireUser
   features/<name>/        <name>.routes.ts (HTTP) and <name>.service.ts (logic + database)
   features/mcp/           MCP endpoint: mcp.routes.ts (OAuth + transport), mcp.tools.ts
+  features/images/        things' pictures: safe download of a given URL, shrinking (sharp:
+                          1200 px WebP), storage (Vercel Blob in production, a folder on disk
+                          otherwise), test images (fixtures)
   lib/                    HttpError, validate()
   middleware/             error handling
   app.ts                  composition root: builds services, mounts routers
@@ -114,8 +117,13 @@ Not enforced by tooling, so check yourself:
   a 403. Only `/health`, MCP discovery, dev sign-in and reading debates are public.
 - **Debates are the exception:** debates and things are shared by everyone. They record
   `createdById`; anyone can read them, signed in or not (`optionalUser`), and anyone signed
-  in can add to them. Votes are per user (`userId`), and a user's own vote is the only
-  per-user data the API returns (`myVote`).
+  in can add to them; only whoever added a thing can remove it (anyone else gets a 403, since
+  the thing is visible to them). Votes are per user (`userId`), and a user's own vote is the
+  only per-user data the API returns (`myVote`).
+- **Fetching URLs someone gave us** goes through `features/images/image-download.ts`, never a
+  plain `fetch`: https only, public addresses only (checked at connect time, on every
+  redirect), a size cap and a timeout. Tests use the images.example fixtures
+  (`IMAGE_FIXTURES`), never the network.
 - **MCP tools** mirror the REST API: same services, same shared schemas as `inputSchema`. A
   feature an AI assistant should use gets tools in `features/mcp/mcp.tools.ts` and tests in
   `apps/api/test/mcp.test.ts` (connect a real MCP client as a unique user).

@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 // End-to-end tests run the real API and web app against the test database (TEST_DATABASE_URL).
@@ -49,6 +51,10 @@ export default defineConfig({
         WORKOS_COOKIE_PASSWORD: '',
         AUTHKIT_DOMAIN: '',
         ALLOWED_USER_IDS: '',
+        // Pictures: test downloads from images.example, kept on disk (never Vercel Blob).
+        BLOB_READ_WRITE_TOKEN: '',
+        IMAGES_DIR: join(tmpdir(), 'cakeypie-e2e-images'),
+        IMAGE_FIXTURES: 'true',
       },
       reuseExistingServer: !isCI,
       timeout: 120_000,

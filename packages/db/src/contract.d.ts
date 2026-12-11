@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'a3c1fc1208a263cd29ea12f20db292f5dad3d97329cdd4a11fa918714b6c5a0e'>;
+  StorageHashBase<'bb63d74cae4c817a56d7cb26e4a30354f2c639620e72754af61a3d7e81ad951f'>;
 export type ExecutionHash =
   ExecutionHashBase<'ed42a15ae850689fd975000a49f9b9dadeafb38c79238217a3ffa1f51dbec7a2'>;
 export type ProfileHash =
@@ -343,8 +343,10 @@ export namespace Models {
     createdById: FieldOutputTypes['public']['Thing']['createdById'];
     debateId: FieldOutputTypes['public']['Thing']['debateId'];
     id: FieldOutputTypes['public']['Thing']['id'];
+    imageUrl: FieldOutputTypes['public']['Thing']['imageUrl'];
     key: FieldOutputTypes['public']['Thing']['key'];
     name: FieldOutputTypes['public']['Thing']['name'];
+    sourceUrl: FieldOutputTypes['public']['Thing']['sourceUrl'];
     updatedAt: FieldOutputTypes['public']['Thing']['updatedAt'];
     debate: public_Debate;
     votes: public_Vote[];
@@ -537,6 +539,12 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly imageUrl: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly key: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -547,6 +555,12 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sourceUrl: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly updatedAt: {
@@ -814,12 +828,20 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly imageUrl: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly key: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly name: {
                 readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sourceUrl: {
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly updatedAt: {
@@ -861,8 +883,10 @@ type ContractBase = Omit<
                 readonly createdById: { readonly column: 'createdById' };
                 readonly debateId: { readonly column: 'debateId' };
                 readonly id: { readonly column: 'id' };
+                readonly imageUrl: { readonly column: 'imageUrl' };
                 readonly key: { readonly column: 'key' };
                 readonly name: { readonly column: 'name' };
+                readonly sourceUrl: { readonly column: 'sourceUrl' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };

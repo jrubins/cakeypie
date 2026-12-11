@@ -63,8 +63,9 @@ export function createMcpServer(services: McpServices, userId: string): McpServe
     {
       title: 'List things in a debate',
       description:
-        "List a debate's things (newest first), each with its vote counts per side and the " +
-        `signed-in user's own vote. ${SIDES}`,
+        "List a debate's things (newest first), each with its vote counts per side, the " +
+        "signed-in user's own vote, and its image URL and image source page if it has a " +
+        `picture. Things nobody has voted on yet are included. ${SIDES}`,
       inputSchema: DebateSlugParamsSchema,
       outputSchema: z.object({ things: ThingSchema.array() }),
       annotations: { readOnlyHint: true },
@@ -75,14 +76,36 @@ export function createMcpServer(services: McpServices, userId: string): McpServe
   server.registerTool(
     'add_thing',
     {
-      title: 'Add a thing and vote on it',
+      title: 'Add a thing',
       description:
-        "Add something to a debate and record the signed-in user's side for it. If the " +
-        `debate already has a thing with that name, the vote goes to it. ${SIDES}`,
-      inputSchema: DebateSlugParamsSchema.extend(CreateThingSchema.shape),
+        'Add something to a debate for people to vote on, optionally with a picture. With ' +
+        "a side, the signed-in user's vote is recorded too; without one, it starts with no " +
+        'votes. If the debate already has a thing with that name (ignoring case), the vote ' +
+        'goes to it, unless an imageUrl is given: then it is an error, so the picture is ' +
+        'never silently dropped. The image (https; JPEG, PNG, WebP or GIF; up to 10 MB) is ' +
+        "downloaded and the site keeps its own copy; if it can't be downloaded, nothing is " +
+        `added. Give sourceUrl (the page the image came from) to credit it. ${SIDES}`,
+      inputSchema: CreateThingSchema.safeExtend(DebateSlugParamsSchema.shape),
       outputSchema: ThingSchema,
     },
     async ({ slug, ...input }) => result(await debates.createThing(userId, slug, input)),
+  );
+
+  server.registerTool(
+    'remove_thing',
+    {
+      title: 'Remove a thing',
+      description:
+        'Remove a thing (by id) with its picture and all its votes, e.g. to take down a bad ' +
+        'image. Only the user who added it can remove it.',
+      inputSchema: ThingIdParamsSchema,
+      outputSchema: z.object({ removed: z.number().int() }),
+      annotations: { destructiveHint: true, idempotentHint: false },
+    },
+    async ({ id }) => {
+      await debates.removeThing(userId, id);
+      return result({ removed: id });
+    },
   );
 
   server.registerTool(

@@ -54,6 +54,21 @@ const EnvSchema = z
      */
     AUTH_TEST_SECRET: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
 
+    // --- Images ------------------------------------------------------------------------------
+    /**
+     * Vercel Blob read/write token: things' pictures are stored there. Set on Vercel by
+     * Terraform (the Blob store's project connection); required in production. Without it
+     * (development and tests), pictures are kept on disk in IMAGES_DIR.
+     */
+    BLOB_READ_WRITE_TOKEN: z.preprocess(emptyToUndefined, z.string().optional()),
+    /** Development and tests: where pictures are kept without Vercel Blob. */
+    IMAGES_DIR: z.string().default('.images'),
+    /**
+     * Development and tests only: image URLs on images.example answer with built-in test
+     * images instead of being downloaded (see image-fixtures.ts). Refused in production.
+     */
+    IMAGE_FIXTURES: z.preprocess(emptyToUndefined, z.stringbool().default(false)),
+
     // --- Monitoring ------------------------------------------------------------------------
     SENTRY_DSN: z.preprocess(emptyToUndefined, z.url().optional()),
     SENTRY_ENVIRONMENT: z.preprocess(emptyToUndefined, z.string().optional()),
@@ -74,6 +89,13 @@ const EnvSchema = z
         message: 'must not be set in production (it allows signing in as any user)',
       });
     }
+    if (env.IMAGE_FIXTURES) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['IMAGE_FIXTURES'],
+        message: 'must not be set in production (it replaces real image downloads)',
+      });
+    }
     for (const key of [
       'WORKOS_CLIENT_ID',
       'WORKOS_API_KEY',
@@ -81,6 +103,7 @@ const EnvSchema = z
       'WEB_URL',
       'AUTHKIT_DOMAIN',
       'MCP_RESOURCE_URL',
+      'BLOB_READ_WRITE_TOKEN',
     ] as const) {
       if (!env[key]) {
         ctx.addIssue({ code: 'custom', path: [key], message: 'is required in production' });
