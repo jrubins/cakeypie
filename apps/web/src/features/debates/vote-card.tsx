@@ -3,9 +3,9 @@ import { cn } from 'cn';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { hostname } from './hostname';
-import { LeanButtons } from './lean-buttons';
+import { LeanSlider } from './lean-slider';
+import { SplitBar } from './split-bar';
 import { VoteReason } from './vote-reason';
-import { VoteReveal } from './vote-reveal';
 import { VoteSummary } from './vote-summary';
 
 interface VoteCardProps {
@@ -19,10 +19,19 @@ interface VoteCardProps {
   renderReasons: () => ReactNode;
 }
 
+const NO_VOTES: Record<Lean, number> = {
+  definitely_a: 0,
+  mostly_a: 0,
+  undecided: 0,
+  mostly_b: 0,
+  definitely_b: 0,
+};
+
 /**
- * One thing to vote on, on its own. Everyone's votes stay hidden until the user votes, so
- * they say what they think rather than follow the crowd; then a "+1" floats up, the picture
- * shrinks out of the way, the results grow in and the card asks why.
+ * One thing to vote on, on its own, on the slider. Everyone's votes stay hidden until the
+ * user votes, so they say what they think rather than follow the crowd; then a "+1" floats
+ * up, the picture shrinks out of the way, the bars above the slider grow in with the split,
+ * and the card asks why.
  */
 export function VoteCard({
   thing,
@@ -32,10 +41,7 @@ export function VoteCard({
   onSaveReason,
   renderReasons,
 }: VoteCardProps) {
-  // The button pressed, shown straight away while the vote is saved.
-  const [pressed, setPressed] = useState<Lean | null>(null);
   const [showReasons, setShowReasons] = useState(false);
-  const lean = pressed ?? thing.myLean;
   const voted = thing.myLean !== null;
   const side = thing.myLean ? leanSide(thing.myLean) : null;
   const reasonsId = `vote-${thing.id}-reasons`;
@@ -98,19 +104,26 @@ export function VoteCard({
             +1 {side === 'a' ? sideA : sideB}
           </span>
         ) : null}
-        <LeanButtons
+        <LeanSlider
           thingName={thing.name}
           sideA={sideA}
           sideB={sideB}
-          lean={lean}
-          onVote={(step) => {
-            setPressed(step);
-            onVote(step);
-          }}
+          lean={thing.myLean}
+          // Until the user votes, the bars above the slider stay flat; then they grow in.
+          leanVotes={voted ? thing.leanVotes : NO_VOTES}
+          onChange={onVote}
         />
         {voted ? (
           <>
-            <VoteReveal thing={thing} sideA={sideA} sideB={sideB} />
+            <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500">
+              <SplitBar
+                aVotes={thing.aVotes}
+                bVotes={thing.bVotes}
+                sideA={sideA}
+                sideB={sideB}
+                labelled
+              />
+            </div>
             <p className="text-muted-foreground text-sm" aria-live="polite">
               <VoteSummary thing={thing} sideA={sideA} sideB={sideB} />
             </p>
@@ -144,7 +157,7 @@ export function VoteCard({
           </>
         ) : (
           <p className="text-muted-foreground text-center text-xs">
-            Everyone&rsquo;s votes show once you pick.
+            Slide or tap to vote. Everyone&rsquo;s votes show once you do.
           </p>
         )}
       </div>

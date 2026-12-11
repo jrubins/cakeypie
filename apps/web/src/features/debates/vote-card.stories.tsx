@@ -24,18 +24,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Before voting, everyone's votes stay hidden. */
+/** Before voting, everyone's votes stay hidden; the slider votes. */
 export const NotVoted: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: 'Jaffa Cake' })).toBeVisible();
     await expect(canvas.queryByRole('img', { name: /% Cake/ })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: 'Definitely Pie' }));
-    await expect(args.onVote).toHaveBeenCalledWith('definitely_b');
-    await expect(canvas.getByRole('button', { name: 'Definitely Pie' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    const slider = canvas.getByRole('slider', { name: 'Jaffa Cake: Cake or Pie?' });
+    await expect(slider).toHaveAttribute('aria-valuetext', 'Not voted yet');
+    // Tapping the waiting handle in the middle votes "Can't decide".
+    await userEvent.click(slider);
+    await waitFor(() => expect(args.onVote).toHaveBeenCalledWith('undecided'));
   },
 };
 
@@ -50,6 +49,7 @@ export const Voted: Story = {
     await waitFor(() =>
       expect(canvas.getByRole('img', { name: '63% Cake, 37% Pie' })).toBeVisible(),
     );
+    await expect(canvas.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Mostly Cake');
     await expect(canvasElement).toHaveTextContent('You said Mostly Cake. So do 26 others.');
 
     await userEvent.type(canvas.getByLabelText(/Why\?/), 'Sponge base.');

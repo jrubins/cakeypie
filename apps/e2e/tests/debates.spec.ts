@@ -74,7 +74,9 @@ test.describe('vote tab', () => {
     await expect(card.getByRole('img', { name: /% / })).toHaveCount(0);
     await capture('vote');
 
-    await card.getByRole('button', { name: `Mostly ${debate.sideA}` }).click();
+    // The handle waits in the middle; one step left is "Mostly" the first side.
+    await card.getByRole('slider').focus();
+    await page.keyboard.press('ArrowLeft');
     await expect(card).toContainText(`You said Mostly ${debate.sideA}. So does 1 other.`);
     await expect(card.getByRole('img', { name: `100% ${debate.sideA}, 0% Pie` })).toBeVisible();
     await expect(page.getByText('2 of 3 voted on')).toBeVisible();
@@ -93,10 +95,8 @@ test.describe('vote tab', () => {
     await page.getByRole('button', { name: 'Skip for now' }).click();
     await expect(page.getByText('You skipped 1 thing.')).toBeVisible();
     await page.getByRole('button', { name: 'Go back to it' }).click();
-    await page
-      .getByRole('article', { name: older.name })
-      .getByRole('button', { name: "Can't decide" })
-      .click();
+    // Tapping the waiting handle votes "Can't decide".
+    await page.getByRole('article', { name: older.name }).getByRole('slider').click();
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByText('You’ve voted on everything.')).toBeVisible();
     await capture('vote-done');
@@ -164,7 +164,9 @@ test.describe('vote tab', () => {
     await page.goto(`/d/${debate.slug}`);
 
     const card = page.getByRole('article', { name: burrito.name });
-    await card.getByRole('button', { name: 'Definitely Sandwich' }).click();
+    await card.getByRole('slider').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
     await expect(
       card.getByRole('img', { name: `0% ${debate.sideA}, 100% Sandwich` }),
     ).toBeVisible();
