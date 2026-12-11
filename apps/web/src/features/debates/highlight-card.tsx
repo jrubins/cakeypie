@@ -53,9 +53,7 @@ export function HighlightCard({
             bVotes={tally.bVotes}
             labelled
           />
-          <p className="text-muted-foreground text-sm">
-            {votes(tally.aVotes + tally.bVotes)}
-          </p>
+          <p className="text-muted-foreground text-sm">{votes(tally.aVotes + tally.bVotes)}</p>
         </>
       ) : (
         <p className="text-muted-foreground text-sm">Needs a few more votes.</p>

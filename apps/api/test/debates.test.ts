@@ -452,7 +452,9 @@ describe('reasons', () => {
     await voteWithReason(await asNewUser(), thing.id, 'mostly_a', cake);
 
     const res = await request(app).get(`/debates/${debate.slug}/things`).expect(200);
-    const listed = ThingSchema.array().parse(res.body).find((t) => t.id === thing.id);
+    const listed = ThingSchema.array()
+      .parse(res.body)
+      .find((t) => t.id === thing.id);
     expect(listed?.reasonCount).toBe(3);
     expect(listed?.topReasons.map(({ lean, reason }) => ({ lean, reason }))).toEqual([
       { lean: 'mostly_a', reason: cake },
