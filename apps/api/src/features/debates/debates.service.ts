@@ -321,10 +321,10 @@ export function createDebatesService(db: Db, images: ThingImages, profiles: Prof
     },
 
     /**
-     * The reasons voters gave for a thing, newest first, each with the name of whoever gave it
-     * (null if they've never signed in on the web, so there's no name to show).
+     * The reasons voters gave for a thing, newest first, each with who gave it: their name,
+     * or their email for a signed-in reader (`userId`), and null if there's nothing to show.
      */
-    async listReasons(thingId: number): Promise<Reason[]> {
+    async listReasons(userId: string | null, thingId: number): Promise<Reason[]> {
       if (!(await Thing.where({ id: thingId }).first())) {
         throw notFound(`Thing ${thingId} not found`);
       }
@@ -334,7 +334,10 @@ export function createDebatesService(db: Db, images: ThingImages, profiles: Prof
         .orderBy([(v) => v.updatedAt.desc(), (v) => v.id.desc()])
         .limit(REASONS_LIMIT)
         .all();
-      const names = await profiles.names(rows.map((row) => row.userId));
+      const names = await profiles.names(
+        rows.map((row) => row.userId),
+        userId !== null,
+      );
       return rows.flatMap((row) =>
         row.reason === null
           ? []

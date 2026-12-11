@@ -145,7 +145,7 @@ export function createMcpServer(services: McpServices, userId: string): McpServe
       outputSchema: z.object({ reasons: ReasonSchema.array() }),
       annotations: { readOnlyHint: true },
     },
-    async ({ id }) => result({ reasons: await debates.listReasons(id) }),
+    async ({ id }) => result({ reasons: await debates.listReasons(userId, id) }),
   );
 
   server.registerTool(

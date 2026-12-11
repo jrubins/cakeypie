@@ -226,6 +226,13 @@
                   }
                 }
               },
+              "email": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -234,7 +241,7 @@
                 }
               },
               "name": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -256,6 +263,9 @@
               "fields": {
                 "createdAt": {
                   "column": "createdAt"
+                },
+                "email": {
+                  "column": "email"
                 },
                 "id": {
                   "column": "id"
@@ -690,6 +700,11 @@
                     "precision": 3
                   }
                 },
+                "email": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -698,7 +713,7 @@
                 "name": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
-                  "nullable": false
+                  "nullable": true
                 },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -979,7 +994,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "a107680fd384e9b1445da0f0feff82193dcf1b05c97f818d9cf7790580eba5f6"
+    "storageHash": "4181d4c97e4f8acd3d1f8fc5ff431fc9a64294f2a50fabb378784209fd19090c"
   },
   "execution": {
     "executionHash": "d3bf09a511a43bd0dcc3164ee0c929cedf25931cd7a49ea50916504894f79f3f",

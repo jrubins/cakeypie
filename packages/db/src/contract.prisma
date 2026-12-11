@@ -85,12 +85,14 @@ model Vote {
   @@index([thingId, updatedAt])
 }
 
-// The name shown with what a user says (their reasons), keyed by their user ID (WorkOS
-// `sub`). Saved each time the web app loads their session: their full name, or their email
-// without one. Votes don't link to it, since many voters have never signed in on the web.
+// Who a user is, for showing with what they say (their reasons), keyed by their user ID
+// (WorkOS `sub`). Saved each time the web app loads their session. Reasons show the name, or
+// without one the email, but only to signed-in readers. Votes don't link to it, since many
+// voters have never signed in on the web.
 model Profile {
   id        String             @id
-  name      String
+  name      String?
+  email     String?
   createdAt DateTime           @default(now()) @onCreate(now())
   updatedAt temporal.UpdatedAt
 }

@@ -73,7 +73,7 @@ export function thingsRouter(debates: DebatesService): Router {
 
   router.get('/:id/reasons', async (req, res) => {
     const { id } = validate(ThingIdParamsSchema, req.params);
-    res.json(await debates.listReasons(id));
+    res.json(await debates.listReasons(optionalUserId(req), id));
   });
 
   router.delete('/:id/vote', async (req, res) => {

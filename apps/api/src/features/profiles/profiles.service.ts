@@ -6,23 +6,32 @@ export function createProfilesService(db: Db) {
   const { Profile } = db.orm.public;
 
   return {
-    /**
-     * Saves the name to show for a signed-in user: their full name, or their email without
-     * one. A user with neither keeps whatever name they had (if any).
-     */
+    /** Saves a signed-in user's name and email, as their sign-in provider gives them. */
     async remember(user: SessionUser): Promise<void> {
-      const name = user.name?.trim() || user.email?.trim();
-      if (!name) return;
-      await Profile.upsert({ create: { id: user.id, name }, update: { name }, conflictOn: { id: user.id } });
+      const fields = { name: user.name?.trim() || null, email: user.email?.trim() || null };
+      await Profile.upsert({
+        create: { id: user.id, ...fields },
+        update: fields,
+        conflictOn: { id: user.id },
+      });
     },
 
-    /** The names of the given users, by ID; users without a profile are left out. */
-    async names(userIds: string[]): Promise<Map<string, string>> {
+    /**
+     * What to call each of the given users, by ID: their name, or for a signed-in reader,
+     * their email without one. Emails stay hidden from anyone signed out. Users with nothing
+     * to show are left out.
+     */
+    async names(userIds: string[], signedIn: boolean): Promise<Map<string, string>> {
       if (userIds.length === 0) return new Map();
       const rows = await Profile.where((p) => p.id.in([...new Set(userIds)]))
-        .select('id', 'name')
+        .select('id', 'name', 'email')
         .all();
-      return new Map(rows.map((row) => [row.id, row.name]));
+      return new Map(
+        rows.flatMap((row) => {
+          const shown = row.name ?? (signedIn ? row.email : null);
+          return shown ? [[row.id, shown] as const] : [];
+        }),
+      );
     },
   };
 }

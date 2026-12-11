@@ -1,8 +1,15 @@
-import { ApiErrorSchema, LogoutResponseSchema, SessionSchema, DebateSchema } from '@app/shared';
+import {
+  ApiErrorSchema,
+  DebateSchema,
+  LogoutResponseSchema,
+  ReasonSchema,
+  SessionSchema,
+  ThingSchema,
+} from '@app/shared';
 import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { WorkosSessions } from '../src/auth/workos-sessions.ts';
-import { createTestApp, unique, uniqueUserId } from './helpers.ts';
+import { bearer, createTestApp, unique, uniqueUserId } from './helpers.ts';
 
 const WEB = 'http://localhost:5173';
 
@@ -61,6 +68,44 @@ describe('web sign-in with WorkOS', () => {
   it('reports how to sign in when signed out', async () => {
     const res = await request(app).get('/auth/session').expect(200);
     expect(SessionSchema.parse(res.body)).toEqual({ user: null, signIn: 'workos' });
+  });
+
+  it("shows a reason's writer by email only to signed-in readers, when they have no name", async () => {
+    // A WorkOS user with an email but no name visits the web app.
+    const writer = uniqueUserId();
+    await request(app)
+      .get('/auth/session')
+      .set('Cookie', `app_session=sealed:${writer}`)
+      .expect(200);
+
+    const auth = await bearer(writer);
+    const debate = DebateSchema.parse(
+      (
+        await request(app)
+          .post('/debates')
+          .set('Authorization', auth)
+          .send({ sideA: unique('Cake').slice(0, 40), sideB: 'Pie' })
+          .expect(201)
+      ).body,
+    );
+    const reason = unique('Sponge');
+    const thing = ThingSchema.parse(
+      (
+        await request(app)
+          .post(`/debates/${debate.slug}/things`)
+          .set('Authorization', auth)
+          .send({ name: unique('Jaffa Cake'), lean: 'mostly_a', reason })
+          .expect(201)
+      ).body,
+    );
+    const authorFor = async (reader?: string) => {
+      const req = request(app).get(`/things/${thing.id}/reasons`);
+      const res = await (reader ? req.set('Authorization', reader) : req).expect(200);
+      return ReasonSchema.array().parse(res.body)[0]?.author;
+    };
+
+    expect(await authorFor()).toBeNull();
+    expect(await authorFor(await bearer(uniqueUserId()))).toBe(`${writer}@example.com`);
   });
 
   it('signs in through AuthKit and keeps the session in an HttpOnly cookie', async () => {

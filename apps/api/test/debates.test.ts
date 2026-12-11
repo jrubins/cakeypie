@@ -411,21 +411,23 @@ describe('reasons', () => {
     return ReasonSchema.array().parse(res.body);
   }
 
+  /** Signs a user in on the web (development sign-in), so the site saves who they are. */
+  async function visitSignedIn(userId: string) {
+    const signIn = await request(app).post('/auth/dev-session').send({ userId }).expect(200);
+    const cookie = String(signIn.headers['set-cookie']).split(';')[0] ?? '';
+    await request(app).get('/auth/session').set('Cookie', cookie).expect(200);
+  }
+
   it('lists reasons for everyone, newest first, with who gave them', async () => {
     const adder = await asNewUser();
     const thing = await addThing(adder, await startDebate(adder), unique('Pie'), 'definitely_b');
     const first = unique('Pastry on top');
     const second = unique('Custard, so pudding');
 
-    // This voter has loaded the web app signed in, so the site knows their name (in
+    // This voter has visited the web app signed in, so the site knows their name (in
     // development sign-in, their user ID). The other never has.
     const named = uniqueUserId();
-    const signIn = await request(app).post('/auth/dev-session').send({ userId: named }).expect(200);
-    await request(app)
-      .get('/auth/session')
-      .set('Cookie', String(signIn.headers['set-cookie']).split(';')[0] ?? '')
-      .expect(200);
-
+    await visitSignedIn(named);
     const voted = await voteWithReason(await bearer(named), thing.id, 'mostly_b', `  ${first} `);
     await voteWithReason(await asNewUser(), thing.id, 'undecided', second);
 
