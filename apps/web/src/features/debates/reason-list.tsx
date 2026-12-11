@@ -1,5 +1,5 @@
-import { leanLabel, type Lean, type Reason } from '@app/shared';
-import { cn } from 'cn';
+import type { Reason } from '@app/shared';
+import { LeanChip } from './lean-chip';
 
 interface ReasonListProps {
   reasons: Reason[];
@@ -8,14 +8,6 @@ interface ReasonListProps {
   /** The time to measure ages from (stories fix it). */
   now?: Date;
 }
-
-const CHIP: Record<Lean, string> = {
-  definitely_a: 'bg-side-a text-side-a-foreground',
-  mostly_a: 'bg-side-a/15 text-side-a-text',
-  undecided: 'bg-muted text-foreground',
-  mostly_b: 'bg-side-b/25 text-side-b-text',
-  definitely_b: 'bg-side-b text-side-b-foreground',
-};
 
 /** Voters' reasons, newest first: each with who gave it and the step they chose. */
 export function ReasonList({ reasons, sideA, sideB, now = new Date() }: ReasonListProps) {
@@ -28,14 +20,7 @@ export function ReasonList({ reasons, sideA, sideB, now = new Date() }: ReasonLi
         <li key={`${reason.updatedAt} ${reason.reason}`} className="space-y-1 text-sm">
           <div className="flex items-baseline gap-2">
             <span className="min-w-0 truncate font-semibold">{reason.author ?? 'Someone'}</span>
-            <span
-              className={cn(
-                'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap',
-                CHIP[reason.lean],
-              )}
-            >
-              {leanLabel(reason.lean, sideA, sideB)}
-            </span>
+            <LeanChip lean={reason.lean} sideA={sideA} sideB={sideB} />
             <time
               dateTime={reason.updatedAt}
               title={new Date(reason.updatedAt).toLocaleString()}

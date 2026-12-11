@@ -444,7 +444,7 @@ describe('reasons', () => {
   it("lists things with each side's newest reason", async () => {
     const adder = await asNewUser();
     const debate = await startDebate(adder);
-    const thing = await addThing(adder, debate, unique('Jaffa Cake'));
+    const thing = await addThing(adder, debate, unique('Jaffa Cake'), 'undecided');
     await voteWithReason(await asNewUser(), thing.id, 'definitely_a', unique('Old cake'));
     const pie = unique('Pie');
     await voteWithReason(await asNewUser(), thing.id, 'mostly_b', pie);
