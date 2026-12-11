@@ -24,6 +24,13 @@
   --input: oklch(0.92 0.004 286.32);
   --ring: oklch(0.705 0.015 286.067);
   --chart-1: oklch(0.646 0.222 41.116);
+  /* The two sides of a debate. --side-*-text is the side's colour for text on the background. */
+  --side-a: oklch(0.55 0.17 3);
+  --side-a-foreground: oklch(0.99 0 0);
+  --side-a-text: oklch(0.5 0.17 3);
+  --side-b: oklch(0.82 0.14 75);
+  --side-b-foreground: oklch(0.27 0.05 60);
+  --side-b-text: oklch(0.5 0.11 65);
 }
 
 .dark {
@@ -46,6 +53,12 @@
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.552 0.016 285.938);
   --chart-1: oklch(0.488 0.243 264.376);
+  --side-a: oklch(0.68 0.16 3);
+  --side-a-foreground: oklch(0.18 0.03 3);
+  --side-a-text: oklch(0.76 0.13 3);
+  --side-b: oklch(0.8 0.14 75);
+  --side-b-foreground: oklch(0.22 0.04 60);
+  --side-b-text: oklch(0.83 0.12 75);
 }
 
 @theme inline {
@@ -72,6 +85,12 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
+  --color-side-a: var(--side-a);
+  --color-side-a-foreground: var(--side-a-foreground);
+  --color-side-a-text: var(--side-a-text);
+  --color-side-b: var(--side-b);
+  --color-side-b-foreground: var(--side-b-foreground);
+  --color-side-b-text: var(--side-b-text);
 }
 
 @layer base {

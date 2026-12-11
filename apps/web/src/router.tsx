@@ -1,10 +1,18 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createRouter } from '@tanstack/react-router';
 import { LoadingScreen } from './components/loading-screen';
+import { ApiRequestError } from './lib/api';
 import { routeTree } from './routeTree.gen';
 
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000 } },
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      // A 4xx (such as a debate that doesn't exist) won't change on a retry.
+      retry: (failures, error) =>
+        !(error instanceof ApiRequestError && error.status < 500) && failures < 3,
+    },
+  },
 });
 
 export const router = createRouter({

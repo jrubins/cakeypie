@@ -1,9 +1,11 @@
-# Full-stack TypeScript monorepo template
+# CakeyPie
 
-A starting point for web apps: a React frontend on Vercel's CDN, an Express API on Vercel
+Is it a cake or a pie? People start two-sided debates (Cake vs Pie is the original), add
+things to them, vote on each thing and see how everyone voted.
+
+Built on a full-stack TypeScript monorepo template: a React frontend on Vercel's CDN, an Express API on Vercel
 Functions, Postgres on Neon, and Sentry for errors, tracing, logs and metrics.
-The example "items" feature runs through every layer, so the wiring is easy to follow.
-Replace it with your own features.
+The `debates` feature runs through every layer, so the wiring is easy to follow.
 
 **Working with AI agents:** [`AGENTS.md`](AGENTS.md) holds the working rules: architecture,
 the add-a-feature checklist, testing rules and notes on library APIs newer than most models'
@@ -184,7 +186,7 @@ Sentry stays off until a DSN is set (`SENTRY_DSN` for the API, `VITE_SENTRY_DSN`
 
 - **API:** errors (5xx only), request tracing including Express middleware, `pg` and Prisma
   spans, pino logs sent to Sentry Logs, and custom metrics (`Sentry.metrics.count(...)`, see
-  the items service). `src/instrument.ts` must load before the app: both entry points import
+  the debates service). `src/instrument.ts` must load before the app: both entry points import
   it first and then load the app with a dynamic `import()`.
 - **Web:** errors (including React render errors), page-load and navigation tracing via the
   TanStack Router integration, and session replay. Replays are recorded only when an error
@@ -232,7 +234,7 @@ up by hand without that workflow, remove that line from both files so pushes dep
    **Use this template**.
 2. In a new repo, rename the `@app/*` package scope if you like (search for `@app/`), update
    the root `package.json` name and the `<title>` in `apps/web/index.html`, and replace the
-   example `Item` model, routes, pages and stories.
+   debates feature (model, routes, pages and stories) with your own.
 3. To deploy, fill in `infra/terraform.tfvars` and follow [`infra/README.md`](infra/README.md).
 
 ## Notes and caveats

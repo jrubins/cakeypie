@@ -10,43 +10,53 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ItemsRouteImport } from './routes/items'
+import { Route as DSlugIndexRouteImport } from './routes/d/$slug/index'
+import { Route as DSlugStatsRouteImport } from './routes/d/$slug/stats'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ItemsRoute = ItemsRouteImport.update({
-  id: '/items',
-  path: '/items',
+const DSlugIndexRoute = DSlugIndexRouteImport.update({
+  id: '/d/$slug/',
+  path: '/d/$slug/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DSlugStatsRoute = DSlugStatsRouteImport.update({
+  id: '/d/$slug/stats',
+  path: '/d/$slug/stats',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/items': typeof ItemsRoute
+  '/d/$slug/stats': typeof DSlugStatsRoute
+  '/d/$slug/': typeof DSlugIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/items': typeof ItemsRoute
+  '/d/$slug/stats': typeof DSlugStatsRoute
+  '/d/$slug': typeof DSlugIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/items': typeof ItemsRoute
+  '/d/$slug/stats': typeof DSlugStatsRoute
+  '/d/$slug/': typeof DSlugIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/items'
+  fullPaths: '/' | '/d/$slug/stats' | '/d/$slug/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/items'
-  id: '__root__' | '/' | '/items'
+  to: '/' | '/d/$slug/stats' | '/d/$slug'
+  id: '__root__' | '/' | '/d/$slug/stats' | '/d/$slug/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ItemsRoute: typeof ItemsRoute
+  DSlugStatsRoute: typeof DSlugStatsRoute
+  DSlugIndexRoute: typeof DSlugIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,11 +68,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/items': {
-      id: '/items'
-      path: '/items'
-      fullPath: '/items'
-      preLoaderRoute: typeof ItemsRouteImport
+    '/d/$slug/': {
+      id: '/d/$slug/'
+      path: '/d/$slug'
+      fullPath: '/d/$slug/'
+      preLoaderRoute: typeof DSlugIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/d/$slug/stats': {
+      id: '/d/$slug/stats'
+      path: '/d/$slug/stats'
+      fullPath: '/d/$slug/stats'
+      preLoaderRoute: typeof DSlugStatsRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -70,7 +87,8 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ItemsRoute: ItemsRoute,
+  DSlugStatsRoute: DSlugStatsRoute,
+  DSlugIndexRoute: DSlugIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

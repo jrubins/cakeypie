@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { CreateDebateSchema, DebateSlugParamsSchema, debateSlug, normalizeName } from './debates.ts';
+import {
+  CreateDebateSchema,
+  DebateSlugParamsSchema,
+  debateSlug,
+  normalizeName,
+} from './debates.ts';
 
 describe('debateSlug', () => {
   it('joins the sides into a URL name', () => {
