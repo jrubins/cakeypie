@@ -16,10 +16,16 @@ test.describe('signed out', () => {
     const name = unique('Trifle');
     await api.post(`/debates/${debate.slug}/things`, { data: { name, lean: 'definitely_a' } });
 
+    // Signed out, the debate opens on its results (voting needs an account).
     await page.goto(`/d/${debate.slug}`);
+    await expect(page).toHaveURL(new RegExp(`/d/${debate.slug}/results$`));
     await expect(
       page.getByRole('heading', { level: 1, name: `${debate.sideA} or Pie?` }),
     ).toBeVisible();
+    const debateNav = page.getByRole('navigation', { name: 'Debate' });
+    await expect(debateNav.getByRole('link', { name: 'Vote' })).toHaveCount(0);
+    const row = page.getByRole('button', { name: new RegExp(`^${name}`) });
+    await row.click();
     const card = page.getByRole('article', { name });
     await expect(card).toContainText(`1 vote: 100% lean ${debate.sideA}. Where do you stand?`);
     await expect(page.getByText('Sign in to vote and add things.')).toBeVisible();
@@ -30,9 +36,10 @@ test.describe('signed out', () => {
     await page.getByLabel('User ID').fill(`e2e-signin-${randomUUID()}`);
     await page.getByRole('button', { name: 'Sign in' }).click();
 
-    await expect(
-      page.getByRole('heading', { level: 1, name: `${debate.sideA} or Pie?` }),
-    ).toBeVisible();
+    // Back on the results, now with a Vote tab.
+    await expect(page).toHaveURL(new RegExp(`/d/${debate.slug}/results$`));
+    await expect(debateNav.getByRole('link', { name: 'Vote' })).toBeVisible();
+    await row.click();
     // Tapping the waiting handle in the middle votes "Can't decide".
     await card.getByRole('slider').click();
     await expect(card).toContainText("You said Can't decide.");
@@ -86,7 +93,8 @@ test("counts other users' votes without showing them as mine", async ({
   await other.post(`/debates/${debate.slug}/things`, { data: { name, lean: 'definitely_a' } });
   await other.dispose();
 
-  await page.goto(`/d/${debate.slug}`);
+  await page.goto(`/d/${debate.slug}/results`);
+  await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
 
   const card = page.getByRole('article', { name });
   await expect(card.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Not voted yet');

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as DSlugIndexRouteImport } from './routes/d/$slug/index'
+import { Route as DSlugResultsRouteImport } from './routes/d/$slug/results'
 import { Route as DSlugStatsRouteImport } from './routes/d/$slug/stats'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,11 @@ const DSlugIndexRoute = DSlugIndexRouteImport.update({
   path: '/d/$slug/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DSlugResultsRoute = DSlugResultsRouteImport.update({
+  id: '/d/$slug/results',
+  path: '/d/$slug/results',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DSlugStatsRoute = DSlugStatsRouteImport.update({
   id: '/d/$slug/stats',
   path: '/d/$slug/stats',
@@ -38,12 +44,14 @@ const DSlugStatsRoute = DSlugStatsRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/d/$slug/results': typeof DSlugResultsRoute
   '/d/$slug/stats': typeof DSlugStatsRoute
   '/d/$slug/': typeof DSlugIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/d/$slug/results': typeof DSlugResultsRoute
   '/d/$slug/stats': typeof DSlugStatsRoute
   '/d/$slug': typeof DSlugIndexRoute
 }
@@ -51,20 +59,29 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/d/$slug/results': typeof DSlugResultsRoute
   '/d/$slug/stats': typeof DSlugStatsRoute
   '/d/$slug/': typeof DSlugIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/d/$slug/stats' | '/d/$slug/'
+  fullPaths:
+    '/' | '/login' | '/d/$slug/results' | '/d/$slug/stats' | '/d/$slug/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/d/$slug/stats' | '/d/$slug'
-  id: '__root__' | '/' | '/login' | '/d/$slug/stats' | '/d/$slug/'
+  to: '/' | '/login' | '/d/$slug/results' | '/d/$slug/stats' | '/d/$slug'
+  id:
+    | '__root__'
+    | '/'
+    | '/login'
+    | '/d/$slug/results'
+    | '/d/$slug/stats'
+    | '/d/$slug/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
+  DSlugResultsRoute: typeof DSlugResultsRoute
   DSlugStatsRoute: typeof DSlugStatsRoute
   DSlugIndexRoute: typeof DSlugIndexRoute
 }
@@ -92,6 +109,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DSlugIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/d/$slug/results': {
+      id: '/d/$slug/results'
+      path: '/d/$slug/results'
+      fullPath: '/d/$slug/results'
+      preLoaderRoute: typeof DSlugResultsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/d/$slug/stats': {
       id: '/d/$slug/stats'
       path: '/d/$slug/stats'
@@ -105,6 +129,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
+  DSlugResultsRoute: DSlugResultsRoute,
   DSlugStatsRoute: DSlugStatsRoute,
   DSlugIndexRoute: DSlugIndexRoute,
 }

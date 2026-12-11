@@ -1,9 +1,10 @@
-import { leanLabel, leanSide, type Lean, type Thing } from '@app/shared';
+import { leanSide, type Lean, type Thing } from '@app/shared';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { hostname } from './hostname';
 import { LeanSlider } from './lean-slider';
-import { split, votes } from './split';
 import { VoteReason } from './vote-reason';
+import { VoteSummary } from './vote-summary';
 
 interface ThingCardProps {
   thing: Thing;
@@ -79,7 +80,7 @@ export function ThingCard({
         }}
       />
       <p className="text-muted-foreground text-sm" aria-live="polite">
-        <Summary thing={thing} sideA={sideA} sideB={sideB} />
+        <VoteSummary thing={thing} sideA={sideA} sideB={sideB} />
       </p>
       {thing.myLean ? (
         <>
@@ -121,54 +122,4 @@ export function ThingCard({
       ) : null}
     </article>
   );
-}
-
-/** What the votes add up to, from the user's point of view. */
-function Summary({ thing, sideA, sideB }: { thing: Thing; sideA: string; sideB: string }) {
-  const total = Object.values(thing.leanVotes).reduce((sum, n) => sum + n, 0);
-  const share = split(thing.aVotes, thing.bVotes);
-  const leaning =
-    share.a > share.b ? (
-      <>
-        {share.a}% lean <strong className="text-side-a-text">{sideA}</strong>
-      </>
-    ) : share.b > share.a ? (
-      <>
-        {share.b}% lean <strong className="text-side-b-text">{sideB}</strong>
-      </>
-    ) : null;
-
-  if (!thing.myLean) {
-    if (total === 0) return <>No votes yet. Be the first.</>;
-    return (
-      <>
-        {votes(total)}
-        {leaning ? <>: {leaning}</> : '. It’s a dead heat'}. Where do you stand?
-      </>
-    );
-  }
-  const side = leanSide(thing.myLean);
-  const others = thing.leanVotes[thing.myLean] - 1;
-  return (
-    <>
-      You said{' '}
-      <strong
-        className={
-          side === 'a' ? 'text-side-a-text' : side === 'b' ? 'text-side-b-text' : 'text-foreground'
-        }
-      >
-        {leanLabel(thing.myLean, sideA, sideB)}
-      </strong>
-      .{' '}
-      {others === 0
-        ? 'You’re the first to say so.'
-        : `So ${others === 1 ? 'does 1 other' : `do ${others} others`}.`}
-      {leaning && total > 1 ? <> Overall, {leaning}.</> : null}
-    </>
-  );
-}
-
-/** The site an image came from, for its credit: "en.wikipedia.org", without "www.". */
-function hostname(url: string): string {
-  return new URL(url).hostname.replace(/^www\./, '');
 }

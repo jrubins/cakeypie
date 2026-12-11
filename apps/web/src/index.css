@@ -31,6 +31,8 @@
   --side-b: oklch(0.82 0.14 75);
   --side-b-foreground: oklch(0.27 0.05 60);
   --side-b-text: oklch(0.5 0.11 65);
+  /* The "Live" badge on pages that refresh themselves. */
+  --live: oklch(0.63 0.17 149);
 }
 
 .dark {
@@ -59,6 +61,7 @@
   --side-b: oklch(0.8 0.14 75);
   --side-b-foreground: oklch(0.22 0.04 60);
   --side-b-text: oklch(0.83 0.12 75);
+  --live: oklch(0.72 0.17 149);
 }
 
 @theme inline {
@@ -91,6 +94,59 @@
   --color-side-b: var(--side-b);
   --color-side-b-foreground: var(--side-b-foreground);
   --color-side-b-text: var(--side-b-text);
+  --color-live: var(--live);
+}
+
+/*
+ * Motion for voting (features/debates): a pressed button pops, a "+1" chip floats away, the
+ * results grow into place and the live badge pulses. Components use them as `motion-safe:`
+ * so they stay still for anyone who asks for reduced motion.
+ */
+@theme {
+  --animate-pop: pop 0.35s ease-out;
+  --animate-float-up: float-up 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  --animate-grow-up: grow-up 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-grow-x: grow-x 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-live: live 2s ease-out infinite;
+
+  @keyframes pop {
+    40% {
+      transform: scale(1.06);
+    }
+  }
+  @keyframes float-up {
+    0% {
+      transform: translateY(8px) scale(0.8);
+      opacity: 0;
+    }
+    25% {
+      transform: translateY(0) scale(1.08);
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(-40px) scale(1);
+      opacity: 0;
+    }
+  }
+  @keyframes grow-up {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes grow-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes live {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in oklch, var(--live) 50%, transparent);
+    }
+    70%,
+    100% {
+      box-shadow: 0 0 0 6px transparent;
+    }
+  }
 }
 
 @layer base {

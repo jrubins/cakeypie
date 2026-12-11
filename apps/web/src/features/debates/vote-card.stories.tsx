@@ -1,0 +1,62 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor, fn, userEvent, within } from 'storybook/test';
+import { REASONS, STORY_NOW } from './reason-fixtures';
+import { ReasonList } from './reason-list';
+import { makeThing } from './thing-fixtures';
+import { VoteCard } from './vote-card';
+
+const steps = [18, 27, 4, 14, 12] as const;
+
+const meta = {
+  title: 'Debates/VoteCard',
+  component: VoteCard,
+  args: {
+    thing: makeThing(1, 'Jaffa Cake', [...steps]),
+    sideA: 'Cake',
+    sideB: 'Pie',
+    onVote: fn(),
+    onSaveReason: fn(() => Promise.resolve()),
+    renderReasons: () => <ReasonList reasons={REASONS} sideA="Cake" sideB="Pie" now={STORY_NOW} />,
+  },
+  decorators: [(Story) => <div className="max-w-md">{Story()}</div>],
+} satisfies Meta<typeof VoteCard>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Before voting, everyone's votes stay hidden. */
+export const NotVoted: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: 'Jaffa Cake' })).toBeVisible();
+    await expect(canvas.queryByRole('img', { name: /% Cake/ })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Definitely Pie' }));
+    await expect(args.onVote).toHaveBeenCalledWith('definitely_b');
+    await expect(canvas.getByRole('button', { name: 'Definitely Pie' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  },
+};
+
+/** After voting: how everyone voted, and a box asking why. */
+export const Voted: Story = {
+  args: {
+    thing: { ...makeThing(1, 'Jaffa Cake', [...steps], { lean: 'mostly_a' }), reasonCount: 5 },
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    // The results fade in.
+    await waitFor(() =>
+      expect(canvas.getByRole('img', { name: '63% Cake, 37% Pie' })).toBeVisible(),
+    );
+    await expect(canvasElement).toHaveTextContent('You said Mostly Cake. So do 26 others.');
+
+    await userEvent.type(canvas.getByLabelText(/Why\?/), 'Sponge base.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save reason' }));
+    await expect(args.onSaveReason).toHaveBeenCalledWith('Sponge base.');
+
+    await userEvent.click(canvas.getByRole('button', { name: /What others said/ }));
+    await expect(canvas.getAllByRole('listitem').length).toBeGreaterThan(0);
+  },
+};
