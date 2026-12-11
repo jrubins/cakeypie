@@ -17,38 +17,57 @@ model Item {
   @@index([userId, createdAt])
 }
 
-// Which side of the debate a vote is on.
-enum Verdict {
+// Which side of its debate a vote is on: the debate's first side (a) or its second (b).
+enum Side {
   @@type("pg/text@1")
-  cake = "cake"
-  pie  = "pie"
+  a = "a"
+  b = "b"
 }
 
-// Something to argue about ("Cheesecake", "Pumpkin pie"). Shared by everyone: any signed-in
-// user can see and vote on any thing.
+// A comparison people vote on, such as "Cake vs Pie". Anyone signed in can start one, and
+// everyone can see and vote in every debate.
+model Debate {
+  id          Int                @id @default(autoincrement())
+  // URL name, from the sides: "cake-vs-pie".
+  slug        String             @unique
+  sideA       String
+  sideB       String
+  // Who started it (WorkOS `sub`).
+  createdById String
+  createdAt   DateTime           @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+  things      Thing[]
+
+  @@index([createdAt])
+}
+
+// Something to argue about within a debate ("Cheesecake" in Cake vs Pie).
 model Thing {
   id          Int                @id @default(autoincrement())
+  debateId    Int
+  debate      Debate             @relation(fields: [debateId], references: [id], onDelete: Cascade)
   name        String
   // The name normalised (trimmed, lower case, single spaces), so "Cheesecake" and
-  // " cheesecake " are the same thing.
-  key         String             @unique
+  // " cheesecake " are the same thing within a debate.
+  key         String
   // Who added it (WorkOS `sub`).
   createdById String
   createdAt   DateTime           @default(now()) @onCreate(now())
   updatedAt   temporal.UpdatedAt
   votes       Vote[]
 
-  @@index([createdAt])
+  @@unique([debateId, key])
+  @@index([debateId, createdAt])
 }
 
-// One user's verdict on one thing. A user has at most one vote per thing and can change it.
+// One user's vote on one thing. A user has at most one vote per thing and can change it.
 model Vote {
   id        Int                @id @default(autoincrement())
   thingId   Int
   thing     Thing              @relation(fields: [thingId], references: [id], onDelete: Cascade)
   // The voter (WorkOS `sub`). A user only ever sees their own vote, never who voted how.
   userId    String
-  verdict   Verdict
+  side      Side
   createdAt DateTime           @default(now()) @onCreate(now())
   updatedAt temporal.UpdatedAt
 

@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'bfc63ded7cff092bbbde81aaa099a91605285448c046f2ecf0f08fd40f3a9635'>;
+  StorageHashBase<'a3c1fc1208a263cd29ea12f20db292f5dad3d97329cdd4a11fa918714b6c5a0e'>;
 export type ExecutionHash =
-  ExecutionHashBase<'f5f5c080ba6764818090cf659c6647c993e288d42a4254b60e8598928a3da980'>;
+  ExecutionHashBase<'ed42a15ae850689fd975000a49f9b9dadeafb38c79238217a3ffa1f51dbec7a2'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -278,9 +278,7 @@ type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
 type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
-      readonly Vote: {
-        readonly verdict: { readonly output: 'cake' | 'pie'; readonly input: 'cake' | 'pie' };
-      };
+      readonly Vote: { readonly side: { readonly output: 'a' | 'b'; readonly input: 'a' | 'b' } };
     };
   };
 };
@@ -302,9 +300,7 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 type ColumnTypeOverrides = {
   readonly public: {
-    readonly Vote: {
-      readonly verdict: { readonly output: 'cake' | 'pie'; readonly input: 'cake' | 'pie' };
-    };
+    readonly Vote: { readonly side: { readonly output: 'a' | 'b'; readonly input: 'a' | 'b' } };
   };
 };
 export type StorageColumnTypes = ColumnTypesFromStorage<
@@ -323,6 +319,17 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_Debate = {
+    createdAt: FieldOutputTypes['public']['Debate']['createdAt'];
+    createdById: FieldOutputTypes['public']['Debate']['createdById'];
+    id: FieldOutputTypes['public']['Debate']['id'];
+    sideA: FieldOutputTypes['public']['Debate']['sideA'];
+    sideB: FieldOutputTypes['public']['Debate']['sideB'];
+    slug: FieldOutputTypes['public']['Debate']['slug'];
+    updatedAt: FieldOutputTypes['public']['Debate']['updatedAt'];
+    things: public_Thing[];
+    readonly [RelationKeys]?: 'things';
+  };
   export type public_Item = {
     createdAt: FieldOutputTypes['public']['Item']['createdAt'];
     id: FieldOutputTypes['public']['Item']['id'];
@@ -334,20 +341,22 @@ export namespace Models {
   export type public_Thing = {
     createdAt: FieldOutputTypes['public']['Thing']['createdAt'];
     createdById: FieldOutputTypes['public']['Thing']['createdById'];
+    debateId: FieldOutputTypes['public']['Thing']['debateId'];
     id: FieldOutputTypes['public']['Thing']['id'];
     key: FieldOutputTypes['public']['Thing']['key'];
     name: FieldOutputTypes['public']['Thing']['name'];
     updatedAt: FieldOutputTypes['public']['Thing']['updatedAt'];
+    debate: public_Debate;
     votes: public_Vote[];
-    readonly [RelationKeys]?: 'votes';
+    readonly [RelationKeys]?: 'debate' | 'votes';
   };
   export type public_Vote = {
     createdAt: FieldOutputTypes['public']['Vote']['createdAt'];
     id: FieldOutputTypes['public']['Vote']['id'];
+    side: FieldOutputTypes['public']['Vote']['side'];
     thingId: FieldOutputTypes['public']['Vote']['thingId'];
     updatedAt: FieldOutputTypes['public']['Vote']['updatedAt'];
     userId: FieldOutputTypes['public']['Vote']['userId'];
-    verdict: FieldOutputTypes['public']['Vote']['verdict'];
     thing: public_Thing;
     readonly [RelationKeys]?: 'thing';
   };
@@ -355,6 +364,7 @@ export namespace Models {
 
 export declare const models: {
   public: {
+    Debate: Models.public_Debate;
     Item: Models.public_Item;
     Thing: Models.public_Thing;
     Vote: Models.public_Vote;
@@ -379,6 +389,70 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly Debate: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly createdById: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly sideA: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sideB: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly slug: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['slug'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'Debate_createdAt_idx_9575dbd7';
+                  readonly prefix: 'Debate_createdAt_idx';
+                  readonly columns: readonly ['createdAt'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
             readonly Item: {
               columns: {
                 readonly createdAt: {
@@ -447,6 +521,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly debateId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
                 readonly id: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -478,16 +558,35 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['key'] }];
+              uniques: readonly [{ readonly columns: readonly ['debateId', 'key'] }];
               indexes: readonly [
                 {
-                  readonly name: 'Thing_createdAt_idx_9575dbd7';
-                  readonly prefix: 'Thing_createdAt_idx';
-                  readonly columns: readonly ['createdAt'];
+                  readonly name: 'Thing_debateId_createdAt_idx_1808f48c';
+                  readonly prefix: 'Thing_debateId_createdAt_idx';
+                  readonly columns: readonly ['debateId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Thing_debateId_idx_474f63c5';
+                  readonly prefix: 'Thing_debateId_idx';
+                  readonly columns: readonly ['debateId'];
                   readonly unique: false;
                 },
               ];
-              foreignKeys: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Thing';
+                    readonly columns: readonly ['debateId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Debate';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly Vote: {
               columns: {
@@ -509,6 +608,12 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly side: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
                 readonly thingId: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -523,12 +628,6 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly userId: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly verdict: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
@@ -562,10 +661,7 @@ type ContractBase = Omit<
             };
           };
           readonly valueSet: {
-            readonly Verdict: {
-              readonly kind: 'valueSet';
-              readonly values: readonly ['cake', 'pie'];
-            };
+            readonly Side: { readonly kind: 'valueSet'; readonly values: readonly ['a', 'b'] };
           };
         };
       };
@@ -577,6 +673,7 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly Debate: { readonly namespace: 'public' & NamespaceId; readonly model: 'Debate' };
     readonly Item: { readonly namespace: 'public' & NamespaceId; readonly model: 'Item' };
     readonly Thing: { readonly namespace: 'public' & NamespaceId; readonly model: 'Thing' };
     readonly Vote: { readonly namespace: 'public' & NamespaceId; readonly model: 'Vote' };
@@ -585,6 +682,72 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly Debate: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly createdById: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly sideA: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sideB: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly slug: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly things: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Thing';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['debateId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'Debate';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly createdById: { readonly column: 'createdById' };
+                readonly id: { readonly column: 'id' };
+                readonly sideA: { readonly column: 'sideA' };
+                readonly sideB: { readonly column: 'sideB' };
+                readonly slug: { readonly column: 'slug' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
           readonly Item: {
             readonly fields: {
               readonly createdAt: {
@@ -643,6 +806,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly debateId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -665,6 +832,18 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly debate: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Debate';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['debateId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
               readonly votes: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Vote' };
                 readonly cardinality: '1:N';
@@ -680,6 +859,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly createdById: { readonly column: 'createdById' };
+                readonly debateId: { readonly column: 'debateId' };
                 readonly id: { readonly column: 'id' };
                 readonly key: { readonly column: 'key' };
                 readonly name: { readonly column: 'name' };
@@ -701,6 +881,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly side: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly thingId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -714,10 +898,6 @@ type ContractBase = Omit<
                 };
               };
               readonly userId: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly verdict: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
@@ -742,27 +922,27 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly id: { readonly column: 'id' };
+                readonly side: { readonly column: 'side' };
                 readonly thingId: { readonly column: 'thingId' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };
-                readonly verdict: { readonly column: 'verdict' };
               };
             };
           };
         };
         readonly enum: {
-          readonly Verdict: {
+          readonly Side: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
-              { readonly name: 'cake'; readonly value: 'cake' },
-              { readonly name: 'pie'; readonly value: 'pie' },
+              { readonly name: 'a'; readonly value: 'a' },
+              { readonly name: 'b'; readonly value: 'b' },
             ];
           };
         };
         readonly enumMemberTypes?: {
-          readonly Verdict: readonly [
-            { readonly name: 'cake'; readonly value: 'cake' },
-            { readonly name: 'pie'; readonly value: 'pie' },
+          readonly Side: readonly [
+            { readonly name: 'a'; readonly value: 'a' },
+            { readonly name: 'b'; readonly value: 'b' },
           ];
         };
       };
@@ -801,6 +981,35 @@ type ContractBase = Omit<
     readonly executionHash: ExecutionHash;
     readonly mutations: {
       readonly defaults: readonly [
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'Debate';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'Debate';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
         {
           readonly onCreate: {
             readonly id: 'timestampNow';

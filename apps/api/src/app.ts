@@ -15,8 +15,8 @@ import { devAuthRouter } from './features/auth/dev-auth.routes.ts';
 import { sessionRouter } from './features/auth/session.routes.ts';
 import { healthRouter } from './features/health/health.routes.ts';
 import { createHealthService } from './features/health/health.service.ts';
-import { createItemsService } from './features/items/items.service.ts';
-import { itemsRouter } from './features/items/items.routes.ts';
+import { createDebatesService } from './features/debates/debates.service.ts';
+import { debatesRouter, thingsRouter } from './features/debates/debates.routes.ts';
 import { mcpHandlers, mcpMetadataRouter } from './features/mcp/mcp.routes.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 
@@ -72,7 +72,7 @@ export function createApp({
   });
   // The web app's own origin, plus any configured for cross-origin API clients.
   const trustedOrigins = [...new Set([new URL(config.WEB_URL).origin, ...config.CORS_ORIGINS])];
-  const services = { items: createItemsService(db) };
+  const services = { debates: createDebatesService(db) };
 
   app.disable('x-powered-by');
   app.set('trust proxy', true);
@@ -128,7 +128,8 @@ export function createApp({
       trustedOrigins,
     }),
   );
-  app.use('/items', itemsRouter(services.items));
+  app.use('/debates', debatesRouter(services.debates));
+  app.use('/things', thingsRouter(services.debates));
 
   app.use(notFoundHandler);
   // Reports 5xx errors to Sentry (no-op while Sentry is disabled), then our JSON error handler.

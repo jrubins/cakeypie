@@ -4,13 +4,13 @@ import type { Stats, Tally } from '@app/shared';
 export const MOST_VOTED_LIMIT = 10;
 
 /**
- * A thing needs this many votes before it can be the cakiest, the most pie-like or the most
+ * A thing needs this many votes before it can lean furthest to a side or be the most
  * divisive, so a single vote can't crown a winner.
  */
 export const MIN_VOTES_TO_RANK = 3;
 
-const total = (t: Tally) => t.cakeVotes + t.pieVotes;
-const cakeShare = (t: Tally) => t.cakeVotes / total(t);
+const total = (t: Tally) => t.aVotes + t.bVotes;
+const shareA = (t: Tally) => t.aVotes / total(t);
 
 /**
  * Picks the stats highlights from tallies. Ties go to the thing with more votes, then the
@@ -18,7 +18,7 @@ const cakeShare = (t: Tally) => t.cakeVotes / total(t);
  */
 export function rankings(
   tallies: readonly Tally[],
-): Pick<Stats, 'mostVoted' | 'cakiest' | 'pieiest' | 'mostDivisive'> {
+): Pick<Stats, 'mostVoted' | 'mostA' | 'mostB' | 'mostDivisive'> {
   const voted = tallies.filter((t) => total(t) > 0);
   const byVotes = (a: Tally, b: Tally) => total(b) - total(a) || a.id - b.id;
   const ranked = voted.filter((t) => total(t) >= MIN_VOTES_TO_RANK);
@@ -32,8 +32,8 @@ export function rankings(
 
   return {
     mostVoted: [...voted].sort(byVotes).slice(0, MOST_VOTED_LIMIT),
-    cakiest: best(cakeShare),
-    pieiest: best((t) => 1 - cakeShare(t)),
-    mostDivisive: best((t) => -Math.abs(cakeShare(t) - 0.5)),
+    mostA: best(shareA),
+    mostB: best((t) => 1 - shareA(t)),
+    mostDivisive: best((t) => -Math.abs(shareA(t) - 0.5)),
   };
 }

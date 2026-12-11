@@ -1,0 +1,71 @@
+import { Router } from 'express';
+import {
+  CastVoteSchema,
+  CreateDebateSchema,
+  CreateThingSchema,
+  DebateSlugParamsSchema,
+  ThingIdParamsSchema,
+} from '@app/shared';
+import { currentUserId } from '../../auth/middleware.ts';
+import { validate } from '../../lib/validate.ts';
+import type { DebatesService } from './debates.service.ts';
+
+/** /debates: debates, the things in them, and their stats. */
+export function debatesRouter(debates: DebatesService): Router {
+  const router = Router();
+
+  router.get('/', async (req, res) => {
+    res.json(await debates.listDebates());
+  });
+
+  router.post('/', async (req, res) => {
+    const input = validate(CreateDebateSchema, req.body);
+    res.status(201).json(await debates.createDebate(currentUserId(req), input));
+  });
+
+  router.get('/:slug', async (req, res) => {
+    const { slug } = validate(DebateSlugParamsSchema, req.params);
+    res.json(await debates.getDebate(slug));
+  });
+
+  router.get('/:slug/things', async (req, res) => {
+    const { slug } = validate(DebateSlugParamsSchema, req.params);
+    res.json(await debates.listThings(currentUserId(req), slug));
+  });
+
+  router.post('/:slug/things', async (req, res) => {
+    const { slug } = validate(DebateSlugParamsSchema, req.params);
+    const input = validate(CreateThingSchema, req.body);
+    res.status(201).json(await debates.createThing(currentUserId(req), slug, input));
+  });
+
+  router.get('/:slug/stats', async (req, res) => {
+    const { slug } = validate(DebateSlugParamsSchema, req.params);
+    res.json(await debates.stats(slug));
+  });
+
+  return router;
+}
+
+/** /things: one thing, and the signed-in user's vote on it. */
+export function thingsRouter(debates: DebatesService): Router {
+  const router = Router();
+
+  router.get('/:id', async (req, res) => {
+    const { id } = validate(ThingIdParamsSchema, req.params);
+    res.json(await debates.getThing(currentUserId(req), id));
+  });
+
+  router.put('/:id/vote', async (req, res) => {
+    const { id } = validate(ThingIdParamsSchema, req.params);
+    const { side } = validate(CastVoteSchema, req.body);
+    res.json(await debates.vote(currentUserId(req), id, side));
+  });
+
+  router.delete('/:id/vote', async (req, res) => {
+    const { id } = validate(ThingIdParamsSchema, req.params);
+    res.json(await debates.unvote(currentUserId(req), id));
+  });
+
+  return router;
+}

@@ -1,11 +1,23 @@
-import { CreateItemSchema, ItemIdParamsSchema, ItemSchema } from '@app/shared';
+import {
+  CastVoteSchema,
+  CreateDebateSchema,
+  CreateThingSchema,
+  DebateSchema,
+  DebateSlugParamsSchema,
+  StatsSchema,
+  ThingIdParamsSchema,
+  ThingSchema,
+} from '@app/shared';
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import type { ItemsService } from '../items/items.service.ts';
+import type { DebatesService } from '../debates/debates.service.ts';
 
 export interface McpServices {
-  items: ItemsService;
+  debates: DebatesService;
 }
+
+const SIDES =
+  'Votes name a side by letter: "a" is the debate\'s first side (sideA), "b" its second (sideB).';
 
 /**
  * The tools an MCP client (e.g. Claude) can call, all acting as `userId`. A fresh server is
@@ -13,51 +25,102 @@ export interface McpServices {
  * Tool inputs reuse the shared Zod schemas, exactly like the REST API.
  */
 export function createMcpServer(services: McpServices, userId: string): McpServer {
-  const server = new McpServer({ name: 'app', version: '1.0.0' });
+  const server = new McpServer({ name: 'cakeypie', version: '1.0.0' });
+  const { debates } = services;
+  const result = <T extends object>(output: T) => ({
+    content: [{ type: 'text' as const, text: JSON.stringify(output) }],
+    structuredContent: output,
+  });
 
   server.registerTool(
-    'list_items',
+    'list_debates',
     {
-      title: 'List items',
-      description: "List the signed-in user's items, newest first.",
-      outputSchema: z.object({ items: ItemSchema.array() }),
+      title: 'List debates',
+      description:
+        'List the debates (comparisons such as "Cake vs Pie") people vote in, busiest first. ' +
+        'Other tools name a debate by its slug.',
+      outputSchema: z.object({ debates: DebateSchema.array() }),
       annotations: { readOnlyHint: true },
     },
-    async () => {
-      const output = { items: await services.items.list(userId) };
-      return {
-        content: [{ type: 'text', text: JSON.stringify(output) }],
-        structuredContent: output,
-      };
-    },
+    async () => result({ debates: await debates.listDebates() }),
   );
 
   server.registerTool(
-    'add_item',
+    'start_debate',
     {
-      title: 'Add item',
-      description: 'Add an item for the signed-in user.',
-      inputSchema: CreateItemSchema,
-      outputSchema: ItemSchema,
+      title: 'Start a debate',
+      description:
+        'Start a new comparison between two sides, such as "Hot dog" vs "Sandwich". If one ' +
+        'between the same sides already exists, it is returned instead.',
+      inputSchema: CreateDebateSchema,
+      outputSchema: DebateSchema,
     },
-    async (input) => {
-      const item = await services.items.create(userId, input);
-      return { content: [{ type: 'text', text: JSON.stringify(item) }], structuredContent: item };
-    },
+    async (input) => result(await debates.createDebate(userId, input)),
   );
 
   server.registerTool(
-    'delete_item',
+    'list_things',
     {
-      title: 'Delete item',
-      description: 'Delete one of the signed-in user’s items by id.',
-      inputSchema: ItemIdParamsSchema,
-      annotations: { destructiveHint: true },
+      title: 'List things in a debate',
+      description:
+        "List a debate's things (newest first), each with its vote counts per side and the " +
+        `signed-in user's own vote. ${SIDES}`,
+      inputSchema: DebateSlugParamsSchema,
+      outputSchema: z.object({ things: ThingSchema.array() }),
+      annotations: { readOnlyHint: true },
     },
-    async ({ id }) => {
-      await services.items.remove(userId, id);
-      return { content: [{ type: 'text', text: `Deleted item ${id}` }] };
+    async ({ slug }) => result({ things: await debates.listThings(userId, slug) }),
+  );
+
+  server.registerTool(
+    'add_thing',
+    {
+      title: 'Add a thing and vote on it',
+      description:
+        "Add something to a debate and record the signed-in user's side for it. If the " +
+        `debate already has a thing with that name, the vote goes to it. ${SIDES}`,
+      inputSchema: DebateSlugParamsSchema.extend(CreateThingSchema.shape),
+      outputSchema: ThingSchema,
     },
+    async ({ slug, ...input }) => result(await debates.createThing(userId, slug, input)),
+  );
+
+  server.registerTool(
+    'vote',
+    {
+      title: 'Vote',
+      description: `Cast or change the signed-in user's vote on a thing, by id. ${SIDES}`,
+      inputSchema: ThingIdParamsSchema.extend(CastVoteSchema.shape),
+      outputSchema: ThingSchema,
+      annotations: { idempotentHint: true },
+    },
+    async ({ id, side }) => result(await debates.vote(userId, id, side)),
+  );
+
+  server.registerTool(
+    'withdraw_vote',
+    {
+      title: 'Withdraw vote',
+      description: "Remove the signed-in user's vote on a thing, by id.",
+      inputSchema: ThingIdParamsSchema,
+      outputSchema: ThingSchema,
+      annotations: { idempotentHint: true },
+    },
+    async ({ id }) => result(await debates.unvote(userId, id)),
+  );
+
+  server.registerTool(
+    'get_stats',
+    {
+      title: 'Get debate stats',
+      description:
+        'How everyone has voted in a debate: totals, the most-voted things, the thing ' +
+        `leaning furthest to each side, and the most divisive. ${SIDES}`,
+      inputSchema: DebateSlugParamsSchema,
+      outputSchema: StatsSchema,
+      annotations: { readOnlyHint: true },
+    },
+    async ({ slug }) => result(await debates.stats(slug)),
   );
 
   return server;

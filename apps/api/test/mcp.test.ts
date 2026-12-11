@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { ApiErrorSchema, ItemSchema } from '@app/shared';
+import { ApiErrorSchema, DebateSchema, StatsSchema, ThingSchema } from '@app/shared';
 import express from 'express';
 import { pino } from 'pino';
 import { pinoHttp } from 'pino-http';
@@ -43,24 +43,64 @@ describe('MCP endpoint', () => {
     const client = await connect(uniqueUserId());
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual(
-      expect.arrayContaining(['list_items', 'add_item', 'delete_item']),
+      expect.arrayContaining([
+        'list_debates',
+        'start_debate',
+        'list_things',
+        'add_thing',
+        'vote',
+        'withdraw_vote',
+        'get_stats',
+      ]),
     );
     await client.close();
   });
 
-  it("acts as the signed-in user, on that user's data only", async () => {
+  it('starts a debate, adds, votes and reads stats as the signed-in user', async () => {
     const alice = await connect(uniqueUserId());
     const bob = await connect(uniqueUserId());
-    const name = unique('Squat');
 
-    const added = await alice.callTool({ name: 'add_item', arguments: { name } });
-    const item = ItemSchema.parse(added.structuredContent);
+    const started = await alice.callTool({
+      name: 'start_debate',
+      arguments: { sideA: unique('Hot dog').slice(0, 40), sideB: 'Sandwich' },
+    });
+    const { slug } = DebateSchema.parse(started.structuredContent);
+    const name = unique('Footlong');
 
-    const ItemList = z.object({ items: ItemSchema.array() });
-    const aliceList = await alice.callTool({ name: 'list_items', arguments: {} });
-    expect(ItemList.parse(aliceList.structuredContent).items).toContainEqual(item);
-    const bobList = await bob.callTool({ name: 'list_items', arguments: {} });
-    expect(ItemList.parse(bobList.structuredContent).items.map((i) => i.id)).not.toContain(item.id);
+    const added = await alice.callTool({ name: 'add_thing', arguments: { slug, name, side: 'a' } });
+    const thing = ThingSchema.parse(added.structuredContent);
+    expect(thing).toMatchObject({ name, aVotes: 1, myVote: 'a' });
+
+    const voted = await bob.callTool({ name: 'vote', arguments: { id: thing.id, side: 'b' } });
+    expect(ThingSchema.parse(voted.structuredContent)).toMatchObject({
+      aVotes: 1,
+      bVotes: 1,
+      myVote: 'b',
+    });
+
+    // Each user sees everyone's tally but only their own vote.
+    const ThingList = z.object({ things: ThingSchema.array() });
+    const aliceList = await alice.callTool({ name: 'list_things', arguments: { slug } });
+    expect(ThingList.parse(aliceList.structuredContent).things).toEqual([{ ...thing, bVotes: 1 }]);
+
+    const withdrawn = await bob.callTool({ name: 'withdraw_vote', arguments: { id: thing.id } });
+    expect(ThingSchema.parse(withdrawn.structuredContent).myVote).toBeNull();
+
+    const stats = await alice.callTool({ name: 'get_stats', arguments: { slug } });
+    expect(StatsSchema.parse(stats.structuredContent).totals).toEqual({
+      things: 1,
+      votes: 1,
+      aVotes: 1,
+      bVotes: 0,
+    });
+
+    const debates = await bob.callTool({ name: 'list_debates', arguments: {} });
+    expect(
+      z
+        .object({ debates: DebateSchema.array() })
+        .parse(debates.structuredContent)
+        .debates.map((d) => d.slug),
+    ).toContain(slug);
 
     await alice.close();
     await bob.close();
@@ -68,7 +108,10 @@ describe('MCP endpoint', () => {
 
   it('reports invalid tool input as an error result', async () => {
     const client = await connect(uniqueUserId());
-    const result = await client.callTool({ name: 'add_item', arguments: { name: '' } });
+    const result = await client.callTool({
+      name: 'add_thing',
+      arguments: { slug: 'cake-vs-pie', name: '', side: 'a' },
+    });
     expect(result.isError).toBe(true);
     await client.close();
   });
