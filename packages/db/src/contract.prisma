@@ -50,8 +50,11 @@ model Thing {
   // The name normalised (trimmed, lower case, single spaces), so "Cheesecake" and
   // " cheesecake " are the same thing within a debate.
   key         String
-  // Who added it (WorkOS `sub`).
+  // Who added it (WorkOS `sub`). Only they can remove it.
   createdById String
+  // Optional picture: our own copy (Vercel Blob), and the page it came from, as a credit.
+  imageUrl    String?
+  sourceUrl   String?
   createdAt   DateTime           @default(now()) @onCreate(now())
   updatedAt   temporal.UpdatedAt
   votes       Vote[]

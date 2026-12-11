@@ -72,6 +72,10 @@ Terraform generates it and writes it straight to Vercel (bump `cookie_password_v
 | `WORKOS_API_KEY`          | WorkOS API key: the API signs browsers in with it (server-side sessions) | [WorkOS → API Keys](https://dashboard.workos.com/api-keys)                                      | The same WorkOS environment as your client ID (Staging or Production)                                      |         |          |
 | `SENTRY_SOURCEMAPS_TOKEN` | Optional: Sentry organization token (uploads)                            | [Sentry → Settings → Auth Tokens](https://sentry.io/settings/auth-tokens/)                      | Created with the default organization token scopes                                                         |         |          |
 
+`BLOB_READ_WRITE_TOKEN` (where the API stores things' pictures) needs no secret either:
+Terraform creates the Blob store and connects it to the API project, which sets the token in
+Vercel.
+
 Also set `sentry_sourcemaps_token_version = 1` in `infra/terraform.tfvars` if you add
 `SENTRY_SOURCEMAPS_TOKEN`.
 

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createDb } from '@app/db';
 import { pino } from 'pino';
 import { createApp } from '../src/app.ts';
@@ -9,6 +11,12 @@ import { loadConfig } from '../src/config.ts';
 /** Secret for test tokens: from the environment (.env / CI), or a fixed fallback. */
 export const TEST_SECRET =
   process.env['AUTH_TEST_SECRET'] ?? 'api-test-secret-0123456789abcdefghijklmnop';
+
+/** Where the test app keeps things' pictures. */
+export const IMAGES_DIR = join(tmpdir(), 'cakeypie-test-images');
+
+/** A test image URL (see image-fixtures.ts): answers with a real PNG. */
+export const TEST_IMAGE_URL = 'https://images.example/cake.png';
 
 /**
  * Builds a real app wired to the test database, with logging silenced and test tokens
@@ -33,6 +41,10 @@ export function createTestApp(
     ALLOWED_USER_IDS: '',
     MCP_RESOURCE_URL: 'http://localhost:3000/mcp',
     AUTH_TEST_SECRET: TEST_SECRET,
+    // Images: test downloads from images.example, kept on disk (never Vercel Blob).
+    BLOB_READ_WRITE_TOKEN: '',
+    IMAGES_DIR: IMAGES_DIR,
+    IMAGE_FIXTURES: 'true',
     ...overrides,
   });
   const db = createDb(config.DATABASE_URL, { max: 2 });

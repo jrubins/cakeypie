@@ -11,6 +11,8 @@ apps/e2e/screenshots/
 .vercel/
 .DS_Store
 *.log
+# Things' pictures kept on disk in development (IMAGES_DIR)
+.images/
 
 # env: commit .env.example (and dotenvx-encrypted .env files if you use encryption),
 # never commit plain secrets or the dotenvx private keys

@@ -243,6 +243,13 @@
                   "kind": "scalar"
                 }
               },
+              "imageUrl": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "key": {
                 "nullable": false,
                 "type": {
@@ -252,6 +259,13 @@
               },
               "name": {
                 "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sourceUrl": {
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -315,11 +329,17 @@
                 "id": {
                   "column": "id"
                 },
+                "imageUrl": {
+                  "column": "imageUrl"
+                },
                 "key": {
                   "column": "key"
                 },
                 "name": {
                   "column": "name"
+                },
+                "sourceUrl": {
+                  "column": "sourceUrl"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -608,6 +628,11 @@
                   },
                   "nullable": false
                 },
+                "imageUrl": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "key": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -617,6 +642,11 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "sourceUrl": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -803,7 +833,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "a3c1fc1208a263cd29ea12f20db292f5dad3d97329cdd4a11fa918714b6c5a0e"
+    "storageHash": "bb63d74cae4c817a56d7cb26e4a30354f2c639620e72754af61a3d7e81ad951f"
   },
   "execution": {
     "executionHash": "ed42a15ae850689fd975000a49f9b9dadeafb38c79238217a3ffa1f51dbec7a2",

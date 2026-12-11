@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/node';
 import { waitUntil } from '@vercel/functions';
 import cors from 'cors';
 import express, { type Express } from 'express';
+import { resolve } from 'node:path';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from 'pino';
@@ -17,6 +18,10 @@ import { healthRouter } from './features/health/health.routes.ts';
 import { createHealthService } from './features/health/health.service.ts';
 import { createDebatesService } from './features/debates/debates.service.ts';
 import { debatesRouter, thingsRouter } from './features/debates/debates.routes.ts';
+import { createImageDownloader, fetchOnce } from './features/images/image-download.ts';
+import { fixtureFetch } from './features/images/image-fixtures.ts';
+import { createBlobImageStore, createDiskImageStore } from './features/images/image-store.ts';
+import { imagesRouter } from './features/images/images.routes.ts';
 import { mcpHandlers, mcpMetadataRouter } from './features/mcp/mcp.routes.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 
@@ -73,7 +78,15 @@ export function createApp({
   });
   // The web app's own origin, plus any configured for cross-origin API clients.
   const trustedOrigins = [...new Set([new URL(config.WEB_URL).origin, ...config.CORS_ORIGINS])];
-  const services = { debates: createDebatesService(db) };
+  // Things' pictures: Vercel Blob in production, a folder served at /images otherwise.
+  const imagesDir = resolve(config.IMAGES_DIR);
+  const images = {
+    download: createImageDownloader(config.IMAGE_FIXTURES ? fixtureFetch(fetchOnce) : fetchOnce),
+    store: config.BLOB_READ_WRITE_TOKEN
+      ? createBlobImageStore(config.BLOB_READ_WRITE_TOKEN)
+      : createDiskImageStore(imagesDir, `${config.WEB_URL}/api/images`),
+  };
+  const services = { debates: createDebatesService(db, images) };
 
   app.disable('x-powered-by');
   app.set('trust proxy', true);
@@ -95,6 +108,7 @@ export function createApp({
   if (config.AUTHKIT_DOMAIN) {
     app.use(mcpMetadataRouter(config.MCP_RESOURCE_URL, config.AUTHKIT_DOMAIN));
   }
+  if (!config.BLOB_READ_WRITE_TOKEN) app.use('/images', imagesRouter(imagesDir));
   app.use('/auth', sessionRouter({ webSessions, workos, webUrl: config.WEB_URL, trustedOrigins }));
   if (config.AUTH_TEST_SECRET) {
     app.use('/auth', devAuthRouter(config.AUTH_TEST_SECRET, webSessions));

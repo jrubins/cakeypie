@@ -120,3 +120,19 @@ resource "vercel_project_environment_variable" "cookie_password" {
   target           = local.production
   sensitive        = true
 }
+
+# Things' pictures. The API downloads each image it's given and keeps its own copy here;
+# browsers load them straight from Vercel's CDN. Connecting the store gives the API project
+# a BLOB_READ_WRITE_TOKEN environment variable (production only, like everything else).
+resource "vercel_blob_store" "images" {
+  name   = "${var.project_name}-images"
+  access = "public"
+  region = var.vercel_function_region
+}
+
+resource "vercel_blob_project_connection" "api_images" {
+  blob_store_id  = vercel_blob_store.images.id
+  project_id     = vercel_project.api.id
+  env_var_prefix = "BLOB"
+  environments   = local.production
+}

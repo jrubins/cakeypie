@@ -47,13 +47,22 @@ export function debatesRouter(debates: DebatesService): Router {
   return router;
 }
 
-/** /things: one thing, and the signed-in user's vote on it. Reading is public. */
+/**
+ * /things: one thing, the signed-in user's vote on it, and removing it (only whoever added
+ * it). Reading is public.
+ */
 export function thingsRouter(debates: DebatesService): Router {
   const router = Router();
 
   router.get('/:id', async (req, res) => {
     const { id } = validate(ThingIdParamsSchema, req.params);
     res.json(await debates.getThing(optionalUserId(req), id));
+  });
+
+  router.delete('/:id', async (req, res) => {
+    const { id } = validate(ThingIdParamsSchema, req.params);
+    await debates.removeThing(currentUserId(req), id);
+    res.status(204).end();
   });
 
   router.put('/:id/vote', async (req, res) => {

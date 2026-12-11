@@ -11,8 +11,16 @@ import {
   type Stats,
   type Thing,
 } from '@app/shared';
-import { notFound } from '../../lib/http-error.ts';
+import { HttpError, notFound } from '../../lib/http-error.ts';
+import type { ImageDownloader } from '../images/image-download.ts';
+import type { ImageStore } from '../images/image-store.ts';
 import { rankings } from './rankings.ts';
+
+/** Fetching pictures from URLs and keeping the site's own copies. */
+export interface ThingImages {
+  download: ImageDownloader;
+  store: ImageStore;
+}
 
 /** How many debates and things the lists return. */
 const DEBATES_LIMIT = 100;
@@ -44,6 +52,8 @@ type ThingRow = {
   debateId: number;
   name: string;
   createdAt: Date;
+  imageUrl: string | null;
+  sourceUrl: string | null;
   votes: { a: number; b: number; mine: { side: Side }[] };
 };
 
@@ -55,7 +65,16 @@ const toThing = (row: ThingRow): Thing => ({
   aVotes: row.votes.a,
   bVotes: row.votes.b,
   myVote: row.votes.mine[0]?.side ?? null,
+  imageUrl: row.imageUrl,
+  sourceUrl: row.sourceUrl,
 });
+
+const nameTaken = (name: string) =>
+  new HttpError(
+    409,
+    'conflict',
+    `This debate already has "${name}". Pick another name, or vote on that one (no image).`,
+  );
 
 /**
  * Debates, the things in them, and votes. Debates and things are shared by every user; votes
@@ -64,7 +83,7 @@ const toThing = (row: ThingRow): Thing => ({
  * that user. Nothing reveals how another
  * individual user voted, only totals.
  */
-export function createDebatesService(db: Db) {
+export function createDebatesService(db: Db, images: ThingImages) {
   const { Debate, Thing, Vote } = db.orm.public;
 
   /** Debates with the vote count of each of their things (summed in toDebate). */
@@ -190,19 +209,64 @@ export function createDebatesService(db: Db) {
     getThing,
 
     /**
-     * Adds a thing to a debate with the user's vote on it. A thing already called that
-     * (ignoring case and spacing) isn't duplicated: the vote goes to the existing one.
+     * Adds a thing to a debate, with the user's vote on it if they give a side. A thing already
+     * called that (ignoring case and spacing) isn't duplicated: the vote goes to the existing
+     * one. With an image, the name must be new (the image would otherwise be lost), and the
+     * image must download: the thing is only created once the site has its own copy.
      */
     async createThing(userId: string, slug: string, input: CreateThing): Promise<Thing> {
       const debate = await findDebate(slug);
       const key = normalizeName(input.name);
-      const thing = await Thing.upsert({
-        create: { debateId: debate.id, name: input.name, key, createdById: userId },
-        update: {},
-        conflictOn: { debateId: debate.id, key },
-      });
-      await vote(userId, thing.id, input.side);
+      const conflictOn = { debateId: debate.id, key };
+      const fields = { debateId: debate.id, name: input.name, key, createdById: userId };
+
+      let thing;
+      if (input.imageUrl) {
+        if (await Thing.where(conflictOn).first()) throw nameTaken(input.name);
+        const imageUrl = await images.store.save(await images.download(input.imageUrl));
+        try {
+          thing = await Thing.upsert({
+            create: { ...fields, imageUrl, sourceUrl: input.sourceUrl ?? null },
+            update: {},
+            conflictOn,
+          });
+        } catch (error) {
+          await images.store.remove(imageUrl);
+          throw error;
+        }
+        // Someone added the same name while the image downloaded: theirs stands.
+        if (thing.imageUrl !== imageUrl) {
+          await images.store.remove(imageUrl);
+          throw nameTaken(input.name);
+        }
+        Sentry.metrics.count('images.saved', 1);
+      } else {
+        thing = await Thing.upsert({ create: fields, update: {}, conflictOn });
+      }
+      if (input.side) await vote(userId, thing.id, input.side);
       return getThing(userId, thing.id);
+    },
+
+    /**
+     * Removes a thing, its votes and its picture. Only the person who added it may: anyone
+     * else is refused (403), since everyone can see the thing exists.
+     */
+    async removeThing(userId: string, thingId: number): Promise<void> {
+      const removed = await Thing.where({ id: thingId, createdById: userId }).delete();
+      if (!removed) {
+        if (await Thing.where({ id: thingId }).first()) {
+          throw new HttpError(403, 'forbidden', 'Only the person who added a thing can remove it');
+        }
+        throw notFound(`Thing ${thingId} not found`);
+      }
+      if (removed.imageUrl) {
+        try {
+          await images.store.remove(removed.imageUrl);
+        } catch (error) {
+          // The thing is gone either way; an orphaned file is only wasted space.
+          Sentry.captureException(error);
+        }
+      }
     },
 
     /** Casts or changes the user's vote. */

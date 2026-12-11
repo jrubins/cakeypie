@@ -1,4 +1,4 @@
-import { CreateThingSchema, type CreateThing, type Side } from '@app/shared';
+import { AddThingWithVoteSchema, type AddThingWithVote, type Side } from '@app/shared';
 import { useForm } from '@tanstack/react-form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,16 +7,16 @@ import { Label } from '@/components/ui/label';
 interface AddThingFormProps {
   sideA: string;
   sideB: string;
-  onSubmit: (values: CreateThing) => Promise<unknown>;
+  onSubmit: (values: AddThingWithVote) => Promise<unknown>;
 }
 
 /** Adds something to a debate: its name, then a button per side that submits the vote too. */
 export function AddThingForm({ sideA, sideB, onSubmit }: AddThingFormProps) {
   const form = useForm({
     defaultValues: { name: '', side: 'a' as Side },
-    validators: { onSubmit: CreateThingSchema },
+    validators: { onSubmit: AddThingWithVoteSchema },
     onSubmit: async ({ value, formApi }) => {
-      await onSubmit(CreateThingSchema.parse(value));
+      await onSubmit(AddThingWithVoteSchema.parse(value));
       formApi.reset();
     },
   });
