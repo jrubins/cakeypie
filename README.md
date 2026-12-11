@@ -2,7 +2,8 @@
 
 Is it a cake or a pie? People start two-sided debates (Cake vs Pie is the original), add
 things to them (optionally with a picture, e.g. from Claude through the MCP server), vote on
-each thing and see how everyone voted. Pictures are stored in Vercel Blob.
+each thing and see how everyone voted. Pictures are shrunk (1200 px WebP) and stored in
+Vercel Blob.
 
 Built on a full-stack TypeScript monorepo template: a React frontend on Vercel's CDN, an Express API on Vercel
 Functions, Postgres on Neon, and Sentry for errors, tracing, logs and metrics.

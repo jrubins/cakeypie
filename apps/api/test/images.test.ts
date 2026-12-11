@@ -7,7 +7,9 @@ import {
   type FetchOnce,
   type ResolveAll,
 } from '../src/features/images/image-download.ts';
+import sharp from 'sharp';
 import { fixtureFetch, gradientPng } from '../src/features/images/image-fixtures.ts';
+import { MAX_IMAGE_SIDE, shrinkImage } from '../src/features/images/image-resize.ts';
 
 /** Fails any request that isn't to the test host: these tests never touch the network. */
 const offline: FetchOnce = (url) => Promise.reject(new Error(`unexpected request to ${url.href}`));
@@ -146,6 +148,52 @@ describe('image downloader', () => {
 
   it('answers with HTTP 422 and a code', async () => {
     await expect(download('https://images.example/page.html')).rejects.toMatchObject({
+      status: 422,
+      code: 'image_unavailable',
+    });
+  });
+});
+
+describe('shrinkImage', () => {
+  const size = async (bytes: Buffer) => {
+    const { width, height, format } = await sharp(bytes).metadata();
+    return { width, height, format };
+  };
+
+  it('fits big pictures within 1200 px, as WebP', async () => {
+    const shrunk = await shrinkImage({ bytes: gradientPng(3000, 2000), type: 'image/png' });
+    expect(shrunk.type).toBe('image/webp');
+    expect(await size(shrunk.bytes)).toEqual({
+      width: MAX_IMAGE_SIDE,
+      height: 800,
+      format: 'webp',
+    });
+  });
+
+  it('never enlarges small ones', async () => {
+    const shrunk = await shrinkImage({ bytes: gradientPng(480, 320), type: 'image/png' });
+    expect(await size(shrunk.bytes)).toEqual({ width: 480, height: 320, format: 'webp' });
+  });
+
+  it('keeps animations animated, shrinking each frame', async () => {
+    const frame = (red: number) =>
+      sharp({
+        create: { width: 2000, height: 1000, channels: 3, background: { r: red, g: 90, b: 90 } },
+      })
+        .png()
+        .toBuffer();
+    const gif = await sharp([await frame(200), await frame(40)], { join: { animated: true } })
+      .gif()
+      .toBuffer();
+
+    const shrunk = await shrinkImage({ bytes: gif, type: 'image/gif' });
+    const { pageHeight, pages, width } = await sharp(shrunk.bytes, { animated: true }).metadata();
+    expect({ width, pageHeight, pages }).toEqual({ width: 1200, pageHeight: 600, pages: 2 });
+  });
+
+  it('refuses damaged images', async () => {
+    const damaged = gradientPng().subarray(0, 60);
+    await expect(shrinkImage({ bytes: damaged, type: 'image/png' })).rejects.toMatchObject({
       status: 422,
       code: 'image_unavailable',
     });

@@ -56,8 +56,9 @@ apps/api/src/
   auth/                   web sessions (cookie), token verification (MCP, test), requireUser
   features/<name>/        <name>.routes.ts (HTTP) and <name>.service.ts (logic + database)
   features/mcp/           MCP endpoint: mcp.routes.ts (OAuth + transport), mcp.tools.ts
-  features/images/        things' pictures: safe download of a given URL, storage (Vercel Blob
-                          in production, a folder on disk otherwise), test images (fixtures)
+  features/images/        things' pictures: safe download of a given URL, shrinking (sharp:
+                          1200 px WebP), storage (Vercel Blob in production, a folder on disk
+                          otherwise), test images (fixtures)
   lib/                    HttpError, validate()
   middleware/             error handling
   app.ts                  composition root: builds services, mounts routers

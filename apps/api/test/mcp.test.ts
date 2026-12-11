@@ -124,7 +124,7 @@ describe('MCP endpoint', () => {
     });
     const thing = ThingSchema.parse(added.structuredContent);
     expect(thing).toMatchObject({ name, aVotes: 0, bVotes: 0, myVote: null, sourceUrl });
-    expect(thing.imageUrl).toMatch(/\/api\/images\/[\w-]+\.png$/);
+    expect(thing.imageUrl).toMatch(/\/api\/images\/[\w-]+\.webp$/);
 
     const listed = await bob.callTool({ name: 'list_things', arguments: { slug } });
     expect(

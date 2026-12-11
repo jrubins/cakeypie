@@ -20,6 +20,7 @@ import { createDebatesService } from './features/debates/debates.service.ts';
 import { debatesRouter, thingsRouter } from './features/debates/debates.routes.ts';
 import { createImageDownloader, fetchOnce } from './features/images/image-download.ts';
 import { fixtureFetch } from './features/images/image-fixtures.ts';
+import { shrinkImage } from './features/images/image-resize.ts';
 import { createBlobImageStore, createDiskImageStore } from './features/images/image-store.ts';
 import { imagesRouter } from './features/images/images.routes.ts';
 import { mcpHandlers, mcpMetadataRouter } from './features/mcp/mcp.routes.ts';
@@ -78,10 +79,14 @@ export function createApp({
   });
   // The web app's own origin, plus any configured for cross-origin API clients.
   const trustedOrigins = [...new Set([new URL(config.WEB_URL).origin, ...config.CORS_ORIGINS])];
-  // Things' pictures: Vercel Blob in production, a folder served at /images otherwise.
+  // Things' pictures: downloaded, shrunk (see image-resize.ts), then kept in Vercel Blob in
+  // production and in a folder served at /images otherwise.
   const imagesDir = resolve(config.IMAGES_DIR);
+  const download = createImageDownloader(
+    config.IMAGE_FIXTURES ? fixtureFetch(fetchOnce) : fetchOnce,
+  );
   const images = {
-    download: createImageDownloader(config.IMAGE_FIXTURES ? fixtureFetch(fetchOnce) : fetchOnce),
+    download: async (url: string) => shrinkImage(await download(url)),
     store: config.BLOB_READ_WRITE_TOKEN
       ? createBlobImageStore(config.BLOB_READ_WRITE_TOKEN)
       : createDiskImageStore(imagesDir, `${config.WEB_URL}/api/images`),

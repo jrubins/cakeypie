@@ -387,12 +387,15 @@ describe('thing pictures', () => {
     const thing = ThingSchema.parse(res.body);
 
     expect(thing).toMatchObject({ name, aVotes: 1, myVote: 'a', sourceUrl });
-    expect(thing.imageUrl).toMatch(/^http:\/\/localhost:5173\/api\/images\/[\w-]+\.png$/);
+    // Stored shrunk, as WebP (see image-resize.ts), not as the original PNG.
+    expect(thing.imageUrl).toMatch(/^http:\/\/localhost:5173\/api\/images\/[\w-]+\.webp$/);
     const image = await request(app)
       .get(`/images/${storedName(thing.imageUrl ?? '')}`)
       .expect(200);
-    expect(image.headers['content-type']).toBe('image/png');
-    expect(Buffer.from(image.body as Buffer).equals(gradientPng())).toBe(true);
+    expect(image.headers['content-type']).toBe('image/webp');
+    const stored = Buffer.from(image.body as Buffer);
+    expect(stored.length).toBeGreaterThan(0);
+    expect(stored.length).toBeLessThan(gradientPng().length);
 
     // Anyone reading the debate sees the picture.
     const things = await request(app).get(`/debates/${debate.slug}/things`).expect(200);
