@@ -3,7 +3,7 @@
 project_name        = "cakeypie"                      # base name for Vercel, Neon and Sentry projects
 github_owner        = "jrubins"                       # GitHub user or organization
 github_repository   = "cakeypie"                      # this repository's name
-sentry_organization = "CHANGE-ME"                     # Sentry organization slug
+sentry_organization = "jonbox"                        # Sentry organization slug
 vercel_team_id      = "team_VmOKVE4X5FKT5sJdDW2iuEvL" # Vercel: Team Settings > General > Team ID
 neon_org_id         = "org-dawn-boat-78015684"        # Neon: Organization settings > General
 workos_client_id    = "client_CHANGE-ME"              # WorkOS: Developer > API Keys
