@@ -3,7 +3,9 @@
 // Data contract: the source of truth for the database schema.
 // After editing: `pnpm --filter @app/db emit`, then `pnpm --filter @app/db migration:plan`.
 
-// Example model, used by the example API routes and web page. Replace it with your own.
+// The template's example model. No code reads it any more; it stays until the code that did
+// has been replaced everywhere (migrations run before new code deploys), then a later
+// change drops it.
 model Item {
   id        Int                @id @default(autoincrement())
   // Owner: the authenticated user's ID (WorkOS `sub`). Every query filters by it.
@@ -13,4 +15,42 @@ model Item {
   updatedAt temporal.UpdatedAt
 
   @@index([userId, createdAt])
+}
+
+// Which side of the debate a vote is on.
+enum Verdict {
+  @@type("pg/text@1")
+  cake = "cake"
+  pie  = "pie"
+}
+
+// Something to argue about ("Cheesecake", "Pumpkin pie"). Shared by everyone: any signed-in
+// user can see and vote on any thing.
+model Thing {
+  id          Int                @id @default(autoincrement())
+  name        String
+  // The name normalised (trimmed, lower case, single spaces), so "Cheesecake" and
+  // " cheesecake " are the same thing.
+  key         String             @unique
+  // Who added it (WorkOS `sub`).
+  createdById String
+  createdAt   DateTime           @default(now()) @onCreate(now())
+  updatedAt   temporal.UpdatedAt
+  votes       Vote[]
+
+  @@index([createdAt])
+}
+
+// One user's verdict on one thing. A user has at most one vote per thing and can change it.
+model Vote {
+  id        Int                @id @default(autoincrement())
+  thingId   Int
+  thing     Thing              @relation(fields: [thingId], references: [id], onDelete: Cascade)
+  // The voter (WorkOS `sub`). A user only ever sees their own vote, never who voted how.
+  userId    String
+  verdict   Verdict
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
+
+  @@unique([thingId, userId])
 }
