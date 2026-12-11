@@ -1,0 +1,589 @@
+[
+  {
+    "id": "table.Debate",
+    "label": "Create table \"Debate\"",
+    "summary": "Creates table \"Debate\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Debate"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Debate\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Debate\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Debate\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Debate\"",
+        "sql": "CREATE TABLE \"public\".\"Debate\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"createdById\" text NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"sideA\" text NOT NULL,\n  \"sideB\" text NOT NULL,\n  \"slug\" text NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Debate\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"Debate\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Debate\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.Thing",
+    "label": "Create table \"Thing\"",
+    "summary": "Creates table \"Thing\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Thing"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Thing\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Thing\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Thing\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Thing\"",
+        "sql": "CREATE TABLE \"public\".\"Thing\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"createdById\" text NOT NULL,\n  \"debateId\" int4 NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"key\" text NOT NULL,\n  \"name\" text NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Thing\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"Thing\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Thing\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.Vote",
+    "label": "Create table \"Vote\"",
+    "summary": "Creates table \"Vote\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Vote"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Vote\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Vote\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Vote\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Vote\"",
+        "sql": "CREATE TABLE \"public\".\"Vote\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"side\" text NOT NULL,\n  \"thingId\" int4 NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"Vote_side_check_2edba95b\" CHECK (\"side\" IN ('a', 'b'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Vote\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"Vote\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Vote\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.Debate.Debate_slug_key",
+    "label": "Add unique constraint on \"Debate\" (slug)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Debate_slug_key",
+        "table": "Debate"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Debate_slug_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Debate_slug_key",
+          "public",
+          "\"public\".\"Debate\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Debate_slug_key\" on \"Debate\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Debate_slug_key\"",
+        "sql": "ALTER TABLE \"public\".\"Debate\" ADD CONSTRAINT \"Debate_slug_key\" UNIQUE (\"slug\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Debate_slug_key\" exists on (slug)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Debate_slug_key",
+          "public",
+          "\"public\".\"Debate\"",
+          "u",
+          "[\"slug\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Thing.Thing_debateId_key_key",
+    "label": "Add unique constraint on \"Thing\" (debateId, key)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Thing_debateId_key_key",
+        "table": "Thing"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Thing_debateId_key_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Thing_debateId_key_key",
+          "public",
+          "\"public\".\"Thing\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Thing_debateId_key_key\" on \"Thing\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Thing_debateId_key_key\"",
+        "sql": "ALTER TABLE \"public\".\"Thing\" ADD CONSTRAINT \"Thing_debateId_key_key\" UNIQUE (\"debateId\", \"key\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Thing_debateId_key_key\" exists on (debateId, key)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Thing_debateId_key_key",
+          "public",
+          "\"public\".\"Thing\"",
+          "u",
+          "[\"debateId\",\"key\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Vote.Vote_thingId_userId_key",
+    "label": "Add unique constraint on \"Vote\" (thingId, userId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Vote_thingId_userId_key",
+        "table": "Vote"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Vote_thingId_userId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Vote_thingId_userId_key",
+          "public",
+          "\"public\".\"Vote\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Vote_thingId_userId_key\" on \"Vote\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Vote_thingId_userId_key\"",
+        "sql": "ALTER TABLE \"public\".\"Vote\" ADD CONSTRAINT \"Vote_thingId_userId_key\" UNIQUE (\"thingId\", \"userId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Vote_thingId_userId_key\" exists on (thingId, userId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Vote_thingId_userId_key",
+          "public",
+          "\"public\".\"Vote\"",
+          "u",
+          "[\"thingId\",\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Debate.Debate_createdAt_idx_9575dbd7",
+    "label": "Create index \"Debate_createdAt_idx_9575dbd7\" on \"Debate\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Debate_createdAt_idx_9575dbd7",
+        "table": "Debate"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Debate_createdAt_idx_9575dbd7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Debate_createdAt_idx_9575dbd7\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Debate_createdAt_idx_9575dbd7\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Debate_createdAt_idx_9575dbd7\"",
+        "sql": "CREATE INDEX \"Debate_createdAt_idx_9575dbd7\" ON \"public\".\"Debate\" (\"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Debate_createdAt_idx_9575dbd7\" exists on \"Debate\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Debate_createdAt_idx_9575dbd7\"",
+          "i",
+          "I",
+          "\"public\".\"Debate\"",
+          "btree",
+          "[\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Thing.Thing_debateId_createdAt_idx_1808f48c",
+    "label": "Create index \"Thing_debateId_createdAt_idx_1808f48c\" on \"Thing\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Thing_debateId_createdAt_idx_1808f48c",
+        "table": "Thing"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Thing_debateId_createdAt_idx_1808f48c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Thing_debateId_createdAt_idx_1808f48c\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Thing_debateId_createdAt_idx_1808f48c\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Thing_debateId_createdAt_idx_1808f48c\"",
+        "sql": "CREATE INDEX \"Thing_debateId_createdAt_idx_1808f48c\" ON \"public\".\"Thing\" (\"debateId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Thing_debateId_createdAt_idx_1808f48c\" exists on \"Thing\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Thing_debateId_createdAt_idx_1808f48c\"",
+          "i",
+          "I",
+          "\"public\".\"Thing\"",
+          "btree",
+          "[\"debateId\",\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Thing.Thing_debateId_idx_474f63c5",
+    "label": "Create index \"Thing_debateId_idx_474f63c5\" on \"Thing\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Thing_debateId_idx_474f63c5",
+        "table": "Thing"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Thing_debateId_idx_474f63c5\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Thing_debateId_idx_474f63c5\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Thing_debateId_idx_474f63c5\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Thing_debateId_idx_474f63c5\"",
+        "sql": "CREATE INDEX \"Thing_debateId_idx_474f63c5\" ON \"public\".\"Thing\" (\"debateId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Thing_debateId_idx_474f63c5\" exists on \"Thing\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Thing_debateId_idx_474f63c5\"",
+          "i",
+          "I",
+          "\"public\".\"Thing\"",
+          "btree",
+          "[\"debateId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Vote.Vote_thingId_idx_ef429fb4",
+    "label": "Create index \"Vote_thingId_idx_ef429fb4\" on \"Vote\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Vote_thingId_idx_ef429fb4",
+        "table": "Vote"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Vote_thingId_idx_ef429fb4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Vote_thingId_idx_ef429fb4\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Vote_thingId_idx_ef429fb4\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Vote_thingId_idx_ef429fb4\"",
+        "sql": "CREATE INDEX \"Vote_thingId_idx_ef429fb4\" ON \"public\".\"Vote\" (\"thingId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Vote_thingId_idx_ef429fb4\" exists on \"Vote\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Vote_thingId_idx_ef429fb4\"",
+          "i",
+          "I",
+          "\"public\".\"Vote\"",
+          "btree",
+          "[\"thingId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Thing.Thing_debateId_fkey",
+    "label": "Add foreign key \"Thing_debateId_fkey\" on \"Thing\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Thing_debateId_fkey",
+        "table": "Thing"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Thing_debateId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Thing_debateId_fkey",
+          "public",
+          "\"public\".\"Thing\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Thing_debateId_fkey\" on \"Thing\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Thing_debateId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Thing\"\nADD CONSTRAINT \"Thing_debateId_fkey\"\nFOREIGN KEY (\"debateId\")\nREFERENCES \"public\".\"Debate\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Thing_debateId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Thing_debateId_fkey",
+          "public",
+          "\"public\".\"Thing\"",
+          "f",
+          "[\"debateId\"]",
+          "\"public\".\"Debate\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Vote.Vote_thingId_fkey",
+    "label": "Add foreign key \"Vote_thingId_fkey\" on \"Vote\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Vote_thingId_fkey",
+        "table": "Vote"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Vote_thingId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Vote_thingId_fkey",
+          "public",
+          "\"public\".\"Vote\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Vote_thingId_fkey\" on \"Vote\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Vote_thingId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Vote\"\nADD CONSTRAINT \"Vote_thingId_fkey\"\nFOREIGN KEY (\"thingId\")\nREFERENCES \"public\".\"Thing\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Vote_thingId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Vote_thingId_fkey",
+          "public",
+          "\"public\".\"Vote\"",
+          "f",
+          "[\"thingId\"]",
+          "\"public\".\"Thing\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

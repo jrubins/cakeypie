@@ -2,12 +2,23 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DevTokenResponseSchema, type DevTokenResponse } from '@app/shared';
-import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
+import {
+  test as base,
+  expect,
+  type APIRequestContext,
+  type Page,
+  type PlaywrightWorkerArgs,
+} from '@playwright/test';
 import { API_URL } from '../playwright.config.ts';
 
 interface Options {
   /** Sign the page in before the test (default). `test.use({ signedIn: false })` to opt out. */
   signedIn: boolean;
+  /**
+   * Console errors this test expects, such as the browser's own report of a 404 a not-found
+   * page is built on. Any other console error still fails the test.
+   */
+  expectedConsoleErrors: RegExp[];
 }
 
 interface Fixtures {
@@ -28,6 +39,7 @@ const DEV_SESSION_COOKIE = 'app_dev_session';
  */
 export const test = base.extend<Fixtures & Options>({
   signedIn: [true, { option: true }],
+  expectedConsoleErrors: [[], { option: true }],
 
   user: async ({ playwright }, use) => {
     const http = await playwright.request.newContext({ baseURL: API_URL });
@@ -46,7 +58,7 @@ export const test = base.extend<Fixtures & Options>({
     await http.dispose();
   },
 
-  page: async ({ page, signedIn, user, baseURL }, use) => {
+  page: async ({ page, signedIn, user, baseURL, expectedConsoleErrors }, use) => {
     if (signedIn) {
       // The same session cookie the API's dev sign-in sets (the web app reaches the API at /api).
       await page
@@ -56,7 +68,9 @@ export const test = base.extend<Fixtures & Options>({
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
     page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(`console error: ${message.text()}`);
+      if (message.type() !== 'error') return;
+      if (expectedConsoleErrors.some((expected) => expected.test(message.text()))) return;
+      errors.push(`console error: ${message.text()}`);
     });
     await use(page);
     expect(errors, 'the browser reported errors').toEqual([]);
@@ -79,6 +93,23 @@ export type { Page };
 /** A value no other test (or test run) will produce. See "Testing rules" in AGENTS.md. */
 export function unique(label: string): string {
   return `${label} ${randomUUID().slice(0, 8)}`;
+}
+
+/**
+ * An HTTP client for the API signed in as another brand-new user, e.g. to add votes that
+ * aren't this test's user's. Dispose of it when done.
+ */
+export async function anotherUser(
+  playwright: PlaywrightWorkerArgs['playwright'],
+): Promise<APIRequestContext> {
+  const http = await playwright.request.newContext({ baseURL: API_URL });
+  const res = await http.post('/auth/dev-token', { data: { userId: uniqueUserId() } });
+  const { token } = DevTokenResponseSchema.parse(await res.json());
+  await http.dispose();
+  return playwright.request.newContext({
+    baseURL: API_URL,
+    extraHTTPHeaders: { Authorization: `Bearer ${token}` },
+  });
 }
 
 function uniqueUserId(): string {

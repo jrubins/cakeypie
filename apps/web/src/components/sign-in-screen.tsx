@@ -28,7 +28,7 @@ export function SignInScreen({ provider, onSignIn }: SignInScreenProps) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
+    <div className="flex justify-center py-8">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>
@@ -59,6 +59,6 @@ export function SignInScreen({ provider, onSignIn }: SignInScreenProps) {
           </form>
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 }

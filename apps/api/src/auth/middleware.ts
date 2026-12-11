@@ -35,12 +35,24 @@ export interface RequireUserOptions {
  * Cookies are sent automatically, so a cookie-authenticated request that changes data must
  * also come from the web app's own origin (CSRF protection on top of SameSite=Lax).
  */
-export function requireUser({
-  verifier,
-  webSessions,
-  allowedUserIds,
-  trustedOrigins,
-}: RequireUserOptions): RequestHandler {
+export function requireUser(options: RequireUserOptions): RequestHandler {
+  return authenticate(options, true);
+}
+
+/**
+ * Like `requireUser`, but lets anonymous requests through: for routes anyone may read. A
+ * request that does carry credentials is checked exactly as `requireUser` checks it. Handlers
+ * read the user with `optionalUserId`, and `currentUserId` still answers 401 to anonymous
+ * requests, so a handler that changes data stays signed-in only.
+ */
+export function optionalUser(options: RequireUserOptions): RequestHandler {
+  return authenticate(options, false);
+}
+
+function authenticate(
+  { verifier, webSessions, allowedUserIds, trustedOrigins }: RequireUserOptions,
+  required: boolean,
+): RequestHandler {
   return async (req, res, next) => {
     const token = bearerToken(req);
     let userId: string;
@@ -49,6 +61,7 @@ export function requireUser({
     } else {
       const user = await webSessions.user(req, res);
       if (!user) {
+        if (!required) return next();
         res.set('WWW-Authenticate', 'Bearer');
         throw new HttpError(401, 'unauthorized', 'Sign in required');
       }
@@ -85,11 +98,21 @@ async function verifyBearer(
   }
 }
 
-/** The authenticated user's ID. Only call in handlers mounted behind `requireUser`. */
+/**
+ * The authenticated user's ID, for handlers behind `requireUser` or `optionalUser`. Answers
+ * 401 to anonymous requests.
+ */
 export function currentUserId(req: Request): string {
   const userId = requestUsers.get(req);
-  if (!userId) throw new HttpError(401, 'unauthorized', 'Sign in required');
+  if (!userId) {
+    throw new HttpError(401, 'unauthorized', 'Sign in required');
+  }
   return userId;
+}
+
+/** The authenticated user's ID, or null for an anonymous request (behind `optionalUser`). */
+export function optionalUserId(req: Request): string | null {
+  return requestUsers.get(req) ?? null;
 }
 
 function issuerOrUndefined(token: string): string | undefined {

@@ -6,7 +6,7 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from 'pino';
 import type { Db } from '@app/db';
-import { requireUser } from './auth/middleware.ts';
+import { optionalUser, requireUser } from './auth/middleware.ts';
 import { createTokenVerifier, type TokenVerifier } from './auth/tokens.ts';
 import { createWebSessions } from './auth/web-sessions.ts';
 import { createWorkosSessions, type WorkosSessions } from './auth/workos-sessions.ts';
@@ -15,8 +15,8 @@ import { devAuthRouter } from './features/auth/dev-auth.routes.ts';
 import { sessionRouter } from './features/auth/session.routes.ts';
 import { healthRouter } from './features/health/health.routes.ts';
 import { createHealthService } from './features/health/health.service.ts';
-import { createItemsService } from './features/items/items.service.ts';
-import { itemsRouter } from './features/items/items.routes.ts';
+import { createDebatesService } from './features/debates/debates.service.ts';
+import { debatesRouter, thingsRouter } from './features/debates/debates.routes.ts';
 import { mcpHandlers, mcpMetadataRouter } from './features/mcp/mcp.routes.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 
@@ -35,7 +35,8 @@ export interface AppDeps {
  * that creates services from the database and mounts their routers. No side effects, so tests
  * can create one freely.
  *
- * Every route requires a signed-in user except the public ones mounted before `requireUser`.
+ * Every route requires a signed-in user except the public ones mounted before `requireUser`
+ * (debates and things are readable by anyone).
  */
 export function createApp({
   config,
@@ -72,7 +73,7 @@ export function createApp({
   });
   // The web app's own origin, plus any configured for cross-origin API clients.
   const trustedOrigins = [...new Set([new URL(config.WEB_URL).origin, ...config.CORS_ORIGINS])];
-  const services = { items: createItemsService(db) };
+  const services = { debates: createDebatesService(db) };
 
   app.disable('x-powered-by');
   app.set('trust proxy', true);
@@ -119,16 +120,19 @@ export function createApp({
       });
   });
 
+  const authOptions = {
+    verifier,
+    webSessions,
+    allowedUserIds: config.ALLOWED_USER_IDS,
+    trustedOrigins,
+  };
+
+  // --- Anyone may read; changing data needs a signed-in user (currentUserId) ---------------
+  app.use('/debates', optionalUser(authOptions), debatesRouter(services.debates));
+  app.use('/things', optionalUser(authOptions), thingsRouter(services.debates));
+
   // --- Everything below requires a signed-in user -----------------------------------------
-  app.use(
-    requireUser({
-      verifier,
-      webSessions,
-      allowedUserIds: config.ALLOWED_USER_IDS,
-      trustedOrigins,
-    }),
-  );
-  app.use('/items', itemsRouter(services.items));
+  app.use(requireUser(authOptions));
 
   app.use(notFoundHandler);
   // Reports 5xx errors to Sentry (no-op while Sentry is disabled), then our JSON error handler.

@@ -1,7 +1,8 @@
 # Agent guide
 
 Instructions for AI coding agents (and humans) working in this repo. Follow the existing
-patterns: the example `items` feature shows every layer, so copy its shape for new features.
+patterns: the `debates` feature (debates, the things in them and votes on them) shows every
+layer, so copy its shape for new features.
 The README explains the setup; this file is the working rules.
 
 ## Getting set up
@@ -36,7 +37,7 @@ A change is done when **`pnpm check` and `pnpm e2e` pass** and:
 ```sh
 pnpm check                                    # typecheck, lint, format, unit/API/story tests
 pnpm e2e                                      # end-to-end tests in a real browser
-pnpm e2e tests/items.spec.ts                  # one e2e file (run from apps/e2e)
+pnpm e2e tests/debates.spec.ts                # one e2e file (run from apps/e2e)
 pnpm typecheck | pnpm lint | pnpm format | pnpm test
 pnpm --filter @app/api test                   # one package's tests
 pnpm --filter @app/db emit                    # after editing contract.prisma
@@ -110,11 +111,15 @@ Not enforced by tooling, so check yourself:
 - **Data is per user.** Every table holding user data has `userId`. Services take the acting
   user's ID as their first argument and filter every query by it; handlers get it from
   `currentUserId(req)` (REST) or the MCP server's `userId`. Another user's row is a 404, never
-  a 403. Only `/health`, MCP discovery and dev sign-in are public.
+  a 403. Only `/health`, MCP discovery, dev sign-in and reading debates are public.
+- **Debates are the exception:** debates and things are shared by everyone. They record
+  `createdById`; anyone can read them, signed in or not (`optionalUser`), and anyone signed
+  in can add to them. Votes are per user (`userId`), and a user's own vote is the only
+  per-user data the API returns (`myVote`).
 - **MCP tools** mirror the REST API: same services, same shared schemas as `inputSchema`. A
   feature an AI assistant should use gets tools in `features/mcp/mcp.tools.ts` and tests in
   `apps/api/test/mcp.test.ts` (connect a real MCP client as a unique user).
-- Services return plain shared types (`Item`), converting dates with `toISOString()`.
+- Services return plain shared types (`Debate`), converting dates with `toISOString()`.
 
 ## Adding a feature (end to end)
 
@@ -202,7 +207,7 @@ package) is deliberately declined: we host on Vercel and Neon, not Prisma's plat
 
 - **Prisma ORM 8 (RC)** is not Prisma 5/6/7. The schema is a "contract"
   (`contract.prisma`, first line `// use prisma-8`). Queries use the collection API:
-  `db.orm.public.Item.where({ id }).first()`, `.orderBy([(i) => i.createdAt.desc(), ...])`,
+  `db.orm.public.Debate.where({ id }).first()`, `.orderBy([(i) => i.createdAt.desc(), ...])`,
   `.limit(n).all()`, `.create({...})`, `.where({ id }).delete()` (returns the row or `null`).
   Bulk deletes require an explicit filter: `.where((i) => i.id.gt(0)).deleteAll()`.
   There is no `findMany`/`findUnique`. Look at `node_modules/@prisma/orm-*` typings when
