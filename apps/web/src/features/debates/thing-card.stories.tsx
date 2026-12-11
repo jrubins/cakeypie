@@ -16,6 +16,7 @@ const thing = {
   myLean: null,
   myReason: null,
   reasonCount: 0,
+  topReasons: [],
   imageUrl: null,
   sourceUrl: null,
 };

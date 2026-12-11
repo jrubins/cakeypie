@@ -121,7 +121,9 @@ Not enforced by tooling, so check yourself:
   the thing is visible to them). Votes are per user (`userId`): a step on a five-step slider
   (`lean`: definitely or mostly a side, or undecided; stored as `side` + `sure`), with an
   optional reason. A user's own vote is the only per-user data the API returns (`myLean`,
-  `myReason`); everyone's reasons are public but never say whose they are.
+  `myReason`). Everyone's reasons are public, with who gave them (`Profile`, saved when the
+  web app loads their session): their name, or without one their email, which only
+  signed-in readers see. The votes themselves never say whose they are.
 - **Fetching URLs someone gave us** goes through `features/images/image-download.ts`, never a
   plain `fetch`: https only, public addresses only (checked at connect time, on every
   redirect), a size cap and a timeout. Tests use the images.example fixtures

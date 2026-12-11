@@ -17,7 +17,9 @@ import {
 import { HttpError, notFound } from '../../lib/http-error.ts';
 import type { ImageDownloader } from '../images/image-download.ts';
 import type { ImageStore } from '../images/image-store.ts';
+import type { ProfilesService } from '../profiles/profiles.service.ts';
 import { rankings } from './rankings.ts';
+import { pickTopReasons } from './top-reasons.ts';
 
 /** Fetching pictures from URLs and keeping the site's own copies. */
 export interface ThingImages {
@@ -30,6 +32,8 @@ const DEBATES_LIMIT = 100;
 const THINGS_LIMIT = 200;
 /** How many of a thing's reasons are listed (the newest). */
 const REASONS_LIMIT = 100;
+/** How many reasons a list of things considers for the few it shows with each (the newest). */
+const TOP_REASON_CANDIDATES = 2000;
 /** How many of a debate's most-voted things the stats consider for their highlights. */
 const STATS_CANDIDATES = 500;
 
@@ -78,7 +82,7 @@ const toLean = ({ side, sure }: { side: Side | null; sure: boolean }): Lean =>
 
 const fromLean = (lean: Lean) => ({ side: leanSide(lean), sure: !lean.startsWith('mostly') });
 
-const toThing = (row: ThingRow): Thing => {
+const toThing = (row: ThingRow, topReasons: Reason[] = []): Thing => {
   const { votes } = row;
   const mine = votes.mine[0];
   return {
@@ -99,6 +103,7 @@ const toThing = (row: ThingRow): Thing => {
     myLean: mine ? toLean(mine) : null,
     myReason: mine?.reason ?? null,
     reasonCount: votes.reasons,
+    topReasons,
     imageUrl: row.imageUrl,
     sourceUrl: row.sourceUrl,
   };
@@ -118,7 +123,7 @@ const nameTaken = (name: string) =>
  * that user. Nothing reveals how another individual user voted: only totals, and the reasons
  * voters gave, never with who gave them.
  */
-export function createDebatesService(db: Db, images: ThingImages) {
+export function createDebatesService(db: Db, images: ThingImages, profiles: ProfilesService) {
   const { Debate, Thing, Vote } = db.orm.public;
 
   /** Debates with the vote count of each of their things (summed in toDebate). */
@@ -174,7 +179,65 @@ export function createDebatesService(db: Db, images: ThingImages) {
   async function getThing(userId: string | null, id: number): Promise<Thing> {
     const row = await thingsWithTallies(userId).where({ id }).first();
     if (!row) throw notFound(`Thing ${id} not found`);
-    return toThing(row);
+    const [thing] = await withTopReasons(userId, [row]);
+    if (!thing) throw notFound(`Thing ${id} not found`);
+    return thing;
+  }
+
+  /** Votes' reasons as readers see them: with who gave them (see `names`). */
+  async function toReasons(
+    userId: string | null,
+    rows: {
+      userId: string;
+      side: Side | null;
+      sure: boolean;
+      reason: string | null;
+      updatedAt: Date;
+    }[],
+  ): Promise<Reason[]> {
+    const names = await profiles.names(
+      rows.map((row) => row.userId),
+      userId !== null,
+    );
+    return rows.flatMap((row) =>
+      row.reason === null
+        ? []
+        : [
+            {
+              lean: toLean(row),
+              reason: row.reason,
+              author: names.get(row.userId) ?? null,
+              updatedAt: row.updatedAt.toISOString(),
+            },
+          ],
+    );
+  }
+
+  /** Things, each with the few reasons shown with it in lists (`pickTopReasons`). */
+  async function withTopReasons(userId: string | null, rows: ThingRow[]): Promise<Thing[]> {
+    const ids = rows.filter((row) => row.votes.reasons > 0).map((row) => row.id);
+    if (ids.length === 0) return rows.map((row) => toThing(row));
+    const candidates = await Vote.where((v) => v.thingId.in(ids))
+      .where((v) => v.reason.isNotNull())
+      .select('thingId', 'userId', 'side', 'sure', 'reason', 'updatedAt')
+      .orderBy([(v) => v.updatedAt.desc(), (v) => v.id.desc()])
+      .limit(TOP_REASON_CANDIDATES)
+      .all();
+    const picked = ids.flatMap((id) =>
+      pickTopReasons(
+        candidates
+          .filter((vote) => vote.thingId === id)
+          .map((vote) => ({ ...vote, lean: toLean(vote) })),
+      ),
+    );
+    // Every candidate has a reason, so these line up with `picked`.
+    const reasons = await toReasons(userId, picked);
+    return rows.map((row) =>
+      toThing(
+        row,
+        reasons.filter((_, i) => picked[i]?.thingId === row.id),
+      ),
+    );
   }
 
   /** Casts or replaces the user's vote; an empty reason is no reason. */
@@ -244,7 +307,7 @@ export function createDebatesService(db: Db, images: ThingImages) {
         .orderBy([(t) => t.createdAt.desc(), (t) => t.id.desc()])
         .limit(THINGS_LIMIT)
         .all();
-      return rows.map(toThing);
+      return withTopReasons(userId, rows);
     },
 
     getThing,
@@ -319,22 +382,21 @@ export function createDebatesService(db: Db, images: ThingImages) {
       return getThing(userId, thingId);
     },
 
-    /** The reasons voters gave for a thing, newest first, without who gave them. */
-    async listReasons(thingId: number): Promise<Reason[]> {
+    /**
+     * The reasons voters gave for a thing, newest first, each with who gave it: their name,
+     * or their email for a signed-in reader (`userId`), and null if there's nothing to show.
+     */
+    async listReasons(userId: string | null, thingId: number): Promise<Reason[]> {
       if (!(await Thing.where({ id: thingId }).first())) {
         throw notFound(`Thing ${thingId} not found`);
       }
       const rows = await Vote.where({ thingId })
         .where((v) => v.reason.isNotNull())
-        .select('side', 'sure', 'reason', 'updatedAt')
+        .select('userId', 'side', 'sure', 'reason', 'updatedAt')
         .orderBy([(v) => v.updatedAt.desc(), (v) => v.id.desc()])
         .limit(REASONS_LIMIT)
         .all();
-      return rows.flatMap((row) =>
-        row.reason === null
-          ? []
-          : [{ lean: toLean(row), reason: row.reason, updatedAt: row.updatedAt.toISOString() }],
-      );
+      return toReasons(userId, rows);
     },
 
     /** Withdraws the user's vote, if they had one. */

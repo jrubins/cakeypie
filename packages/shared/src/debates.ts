@@ -64,6 +64,17 @@ export const DebateSlugParamsSchema = z.object({
   slug: z.string().regex(/^[\p{Ll}\p{Lo}\p{N}-]{1,200}$/u, 'Not a debate'),
 });
 
+/** One voter's reason, with who gave it. */
+export const ReasonSchema = z.object({
+  lean: LeanSchema,
+  reason: z.string(),
+  /** Who gave it (their name, or email without one); null if the site doesn't know. */
+  author: z.string().nullable(),
+  /** When it was last given or changed. */
+  updatedAt: z.iso.datetime(),
+});
+export type Reason = z.infer<typeof ReasonSchema>;
+
 /** A thing with everyone's tally and the signed-in user's own vote (never anyone else's). */
 export const ThingSchema = z.object({
   id: z.number().int(),
@@ -83,6 +94,11 @@ export const ThingSchema = z.object({
   myReason: z.string().nullable(),
   /** How many votes come with a reason (GET /things/:id/reasons lists them). */
   reasonCount: z.number().int().nonnegative(),
+  /**
+   * A few of its reasons to show with it in lists (the newest for each side), with who gave
+   * them. GET /things/:id/reasons lists them all.
+   */
+  topReasons: ReasonSchema.array(),
   /** The thing's picture (the site's own copy), if it has one. Its name is the caption. */
   imageUrl: z.string().nullable(),
   /** The page the picture came from, credited under it. */
@@ -103,8 +119,8 @@ const voteReason = z
   .trim()
   .max(MAX_REASON_LENGTH, `Keep it under ${MAX_REASON_LENGTH} characters`)
   .describe(
-    'Optional: why, in a sentence or two. Shown to everyone with the vote, never with who ' +
-      'gave it. Leave it out (or empty) for no reason.',
+    'Optional: why, in a sentence or two. Shown to everyone with the vote and the name of ' +
+      'whoever gave it. Leave it out (or empty) for no reason.',
   );
 
 const webUrl = (protocol: RegExp, message: string) =>
@@ -149,11 +165,11 @@ export const CreateThingSchema = z
 export type CreateThing = z.infer<typeof CreateThingSchema>;
 
 /**
- * The web app's add form: a name, and the side the adder is sure it is (always given there:
- * the form has a button per side).
+ * The web app's add form: a name, and where the adder puts it on the slider (null if they add
+ * it without voting).
  */
-export const AddThingWithVoteSchema = z.object({ name: thingName, side: SideSchema });
-export type AddThingWithVote = z.infer<typeof AddThingWithVoteSchema>;
+export const AddThingFormSchema = z.object({ name: thingName, lean: LeanSchema.nullable() });
+export type AddThingValues = z.infer<typeof AddThingFormSchema>;
 
 /**
  * PUT /things/:id/vote: cast or change the signed-in user's vote. It replaces the whole vote,
@@ -165,15 +181,6 @@ export type CastVote = z.infer<typeof CastVoteSchema>;
 export const ThingIdParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
-
-/** One voter's reason, without who gave it. */
-export const ReasonSchema = z.object({
-  lean: LeanSchema,
-  reason: z.string(),
-  /** When it was last given or changed. */
-  updatedAt: z.iso.datetime(),
-});
-export type Reason = z.infer<typeof ReasonSchema>;
 
 /** A thing's tally, as the stats show it. */
 export const TallySchema = z.object({

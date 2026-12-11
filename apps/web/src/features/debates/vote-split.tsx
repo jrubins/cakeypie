@@ -11,7 +11,10 @@ interface VoteSplitProps {
   className?: string;
 }
 
-/** A bar split between the two sides in proportion to their votes. */
+/**
+ * A bar split between the two sides in proportion to their votes. Each side grows out from
+ * the split point, then glides as votes come in.
+ */
 export function VoteSplit({ sideA, sideB, aVotes, bVotes, labelled, className }: VoteSplitProps) {
   const share = split(aVotes, bVotes);
   const empty = aVotes + bVotes === 0;
@@ -30,7 +33,7 @@ export function VoteSplit({ sideA, sideB, aVotes, bVotes, labelled, className }:
         <>
           <div
             className={cn(
-              'bg-side-a text-side-a-foreground flex items-center transition-[width] duration-500',
+              'bg-side-a text-side-a-foreground flex origin-right items-center transition-[width] duration-700 ease-out motion-safe:animate-grow-x',
               labelled && share.a > 0 && 'pl-2.5',
             )}
             style={{ width: `${share.a}%` }}
@@ -39,7 +42,7 @@ export function VoteSplit({ sideA, sideB, aVotes, bVotes, labelled, className }:
           </div>
           <div
             className={cn(
-              'bg-side-b text-side-b-foreground flex items-center justify-end transition-[width] duration-500',
+              'bg-side-b text-side-b-foreground flex origin-left items-center justify-end transition-[width] duration-700 ease-out motion-safe:animate-grow-x',
               labelled && share.b > 0 && 'pr-2.5',
             )}
             style={{ width: `${share.b}%` }}

@@ -13,13 +13,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Each reason with the step its voter chose and how long ago, never who gave it. */
+/** Each reason with who gave it, the step they chose and how long ago. */
 export const Reasons: Story = {
   play: async ({ canvasElement }) => {
     const items = within(canvasElement).getAllByRole('listitem');
     await expect(items).toHaveLength(REASONS.length);
-    await expect(items[0]).toHaveTextContent(/^Mostly CakeThe sponge says cake.*now$/);
-    await expect(items[4]).toHaveTextContent(/^Mostly Pie.*3d$/);
+    await expect(items[0]).toHaveTextContent(/^Sam CarterMostly CakenowThe sponge says cake/);
+    // Without a name on record, a reason is from "Someone".
+    await expect(items[2]).toHaveTextContent(/^SomeoneDefinitely Cake5h/);
+    await expect(items[4]).toHaveTextContent(/^Alex KimMostly Pie3d/);
   },
 };
 

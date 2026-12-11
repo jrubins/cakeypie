@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'bcea4c5a081b81e3da5144996a4ea4f50f84b04b5ea503f14dc00af39bcdd8ac'>;
+  StorageHashBase<'4181d4c97e4f8acd3d1f8fc5ff431fc9a64294f2a50fabb378784209fd19090c'>;
 export type ExecutionHash =
-  ExecutionHashBase<'ed42a15ae850689fd975000a49f9b9dadeafb38c79238217a3ffa1f51dbec7a2'>;
+  ExecutionHashBase<'d3bf09a511a43bd0dcc3164ee0c929cedf25931cd7a49ea50916504894f79f3f'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -338,6 +338,14 @@ export namespace Models {
     userId: FieldOutputTypes['public']['Item']['userId'];
     readonly [RelationKeys]?: never;
   };
+  export type public_Profile = {
+    createdAt: FieldOutputTypes['public']['Profile']['createdAt'];
+    email: FieldOutputTypes['public']['Profile']['email'];
+    id: FieldOutputTypes['public']['Profile']['id'];
+    name: FieldOutputTypes['public']['Profile']['name'];
+    updatedAt: FieldOutputTypes['public']['Profile']['updatedAt'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_Thing = {
     createdAt: FieldOutputTypes['public']['Thing']['createdAt'];
     createdById: FieldOutputTypes['public']['Thing']['createdById'];
@@ -370,6 +378,7 @@ export declare const models: {
   public: {
     Debate: Models.public_Debate;
     Item: Models.public_Item;
+    Profile: Models.public_Profile;
     Thing: Models.public_Thing;
     Vote: Models.public_Vote;
   };
@@ -507,6 +516,47 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
               ];
+              foreignKeys: readonly [];
+            };
+            readonly Profile: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly email: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
               foreignKeys: readonly [];
             };
             readonly Thing: {
@@ -713,6 +763,7 @@ type ContractBase = Omit<
   readonly roots: {
     readonly Debate: { readonly namespace: 'public' & NamespaceId; readonly model: 'Debate' };
     readonly Item: { readonly namespace: 'public' & NamespaceId; readonly model: 'Item' };
+    readonly Profile: { readonly namespace: 'public' & NamespaceId; readonly model: 'Profile' };
     readonly Thing: { readonly namespace: 'public' & NamespaceId; readonly model: 'Thing' };
     readonly Vote: { readonly namespace: 'public' & NamespaceId; readonly model: 'Vote' };
   };
@@ -827,6 +878,50 @@ type ContractBase = Omit<
                 readonly name: { readonly column: 'name' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly Profile: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly email: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly name: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'Profile';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly email: { readonly column: 'email' };
+                readonly id: { readonly column: 'id' };
+                readonly name: { readonly column: 'name' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };
@@ -1093,6 +1188,35 @@ type ContractBase = Omit<
           };
           readonly ref: {
             readonly entry: 'Item';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'Profile';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'Profile';
             readonly field: 'updatedAt';
             readonly namespace: 'public';
           };

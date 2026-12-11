@@ -16,6 +16,8 @@ interface ThingCardProps {
   onSaveReason: (reason: string) => Promise<unknown>;
   /** The voters' reasons, rendered only once someone opens them. */
   renderReasons: () => ReactNode;
+  /** Start with the reasons open (when the user asked to see them all). */
+  reasonsOpen?: boolean;
 }
 
 /**
@@ -30,8 +32,9 @@ export function ThingCard({
   onVote,
   onSaveReason,
   renderReasons,
+  reasonsOpen = false,
 }: ThingCardProps) {
-  const [showReasons, setShowReasons] = useState(false);
+  const [showReasons, setShowReasons] = useState(reasonsOpen);
   // Set once the user votes here, so the card asks why right after (not on every visit).
   const [justVoted, setJustVoted] = useState(false);
   const reasonsId = `thing-${thing.id}-reasons`;

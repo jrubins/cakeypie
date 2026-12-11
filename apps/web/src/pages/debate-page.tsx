@@ -78,8 +78,8 @@ function VotePage({ slug }: { slug: string }) {
     <AddThingForm
       sideA={debate.sideA}
       sideB={debate.sideB}
-      onSubmit={async ({ name, side }) => {
-        await addThing.mutateAsync({ name, lean: side === 'a' ? 'definitely_a' : 'definitely_b' });
+      onSubmit={async ({ name, lean }) => {
+        await addThing.mutateAsync(lean ? { name, lean } : { name });
         setAdding(false);
       }}
     />

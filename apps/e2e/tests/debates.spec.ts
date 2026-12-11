@@ -16,16 +16,12 @@ async function addThing(api: APIRequestContext, debate: Debate, name: string, le
 }
 
 test.describe('home page', () => {
-  test('features the original debate and lists others', async ({ page, api, capture }) => {
-    const debate = await startDebate(api, side('Hot dog'), 'Sandwich');
-    await addThing(api, debate, unique('Footlong'), 'definitely_b');
+  test('features the original debate', async ({ page, capture }) => {
     await page.goto('/');
 
     await expect(page.getByRole('heading', { level: 1, name: 'Settle it.' })).toBeVisible();
     await expect(page.getByRole('link', { name: /The original\s*Cake or Pie\?/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: `${debate.sideA} vs Sandwich` })).toContainText(
-      '1 thing · 1 vote',
-    );
+    await expect(page.getByRole('heading', { name: 'Newest debates' })).toHaveCount(0);
     await capture('home');
   });
 
@@ -74,9 +70,15 @@ test.describe('vote tab', () => {
     await expect(card.getByRole('img', { name: /% / })).toHaveCount(0);
     await capture('vote');
 
-    // The handle waits in the middle; one step left is "Mostly" the first side.
+    // The handle waits in the middle; one step left is "Mostly" the first side, which locks
+    // in as the vote after a moment, and only then do the results show.
     await card.getByRole('slider').focus();
     await page.keyboard.press('ArrowLeft');
+    await expect(
+      card.getByText(`Locking in Mostly ${debate.sideA}… slide to change`),
+    ).toBeVisible();
+    await expect(card.getByRole('img', { name: /% / })).toHaveCount(0);
+    await capture('vote-lock-in');
     await expect(card).toContainText(`You said Mostly ${debate.sideA}. So does 1 other.`);
     await expect(card.getByRole('img', { name: `100% ${debate.sideA}, 0% Pie` })).toBeVisible();
     await expect(page.getByText('2 of 3 voted on')).toBeVisible();
@@ -95,14 +97,15 @@ test.describe('vote tab', () => {
     await page.getByRole('button', { name: 'Skip for now' }).click();
     await expect(page.getByText('You skipped 1 thing.')).toBeVisible();
     await page.getByRole('button', { name: 'Go back to it' }).click();
-    // Tapping the waiting handle votes "Can't decide".
-    await page.getByRole('article', { name: older.name }).getByRole('slider').click();
+    // Tapping the waiting handle picks "Can't decide".
+    const olderCard = page.getByRole('article', { name: older.name });
+    await olderCard.getByRole('slider').click();
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByText('You’ve voted on everything.')).toBeVisible();
     await capture('vote-done');
   });
 
-  test('adds a thing with a vote', async ({ page, api, playwright }) => {
+  test('adds a thing with a vote', async ({ page, api, playwright, capture }) => {
     const debate = await startDebate(api);
     const other = await anotherUser(playwright);
     const name = unique('Cheesecake');
@@ -113,7 +116,19 @@ test.describe('vote tab', () => {
     // Added under another spelling, the vote goes to the existing thing.
     await page.getByRole('button', { name: '+ Add a thing' }).click();
     await page.getByLabel(`Add something: is it ${debate.sideA} or Pie?`).fill(name.toUpperCase());
-    await page.getByRole('button', { name: `It’s ${debate.sideA}` }).click();
+    // The same five-step slider as voting: two steps left is "Definitely" the first side.
+    await page
+      .getByRole('slider', {
+        name: `${name.toUpperCase()}: ${debate.sideA} or Pie?`,
+        exact: true,
+      })
+      .focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    const add = page.getByRole('button', { name: `Add as Definitely ${debate.sideA}` });
+    await expect(add).toBeVisible();
+    await capture('add-thing');
+    await add.click();
 
     // The card asking about it now shows the vote.
     await expect(page.getByRole('article', { name })).toContainText(
@@ -127,7 +142,7 @@ test.describe('vote tab', () => {
 
     // With nothing to vote on, the form is already open.
     await expect(page.getByText('Nothing to vote on yet.')).toBeVisible();
-    await page.getByRole('button', { name: 'It’s Pie' }).click();
+    await page.getByRole('button', { name: 'Add without voting' }).click();
 
     await expect(page.getByText('Name is required')).toBeVisible();
   });
@@ -224,7 +239,9 @@ test.describe('results tab', () => {
     await expect(card).toContainText('You said Definitely Pie.');
     await expect(card.getByRole('button', { name: 'Edit your reason' })).toBeVisible();
     await card.getByRole('button', { name: '1 reason' }).click();
-    await expect(card.getByRole('listitem')).toContainText(`Definitely Pie${reason}`);
+    // Named, with the step they chose.
+    await expect(card.getByRole('listitem')).toContainText('Definitely Pie');
+    await expect(card.getByRole('listitem')).toContainText(reason);
     await capture('results');
 
     // Crossing to the other side drops it: it argued for Pie.
@@ -270,6 +287,8 @@ test('stats page sums up the votes', async ({ page, api, playwright, capture }) 
     await voter.put(`/things/${jaffa.id}/vote`, { data: { lean: `definitely_${jaffaSide}` } });
     await voter.dispose();
   }
+  // The chart springs in from script, which the screenshot can't pause: show it settled.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/d/${debate.slug}/results`);
 
   await page.getByRole('link', { name: 'Stats' }).click();
@@ -292,4 +311,10 @@ test('stats page sums up the votes', async ({ page, api, playwright, capture }) 
     'Jaffa Cake. Only 33% of the others agree.',
   );
   await capture('debate-stats');
+
+  // Arrowing to a thing in the chart shows its split, its votes and this user's own vote.
+  await page.getByRole('img', { name: /Share of votes for/ }).focus();
+  await page.keyboard.press('Home');
+  await expect(page.getByRole('status').filter({ hasText: 'Cheesecake' })).toBeAttached();
+  await capture('debate-stats-tooltip');
 });

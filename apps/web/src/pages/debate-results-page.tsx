@@ -51,7 +51,7 @@ export function DebateResultsPage() {
           things={things}
           sideA={debate.sideA}
           sideB={debate.sideB}
-          renderThing={(thing) => (
+          renderThing={(thing, reasonsOpen) => (
             <ThingCard
               thing={thing}
               sideA={debate.sideA}
@@ -67,6 +67,7 @@ export function DebateResultsPage() {
               renderReasons={() => (
                 <ThingReasons thingId={thing.id} sideA={debate.sideA} sideB={debate.sideB} />
               )}
+              reasonsOpen={reasonsOpen}
             />
           )}
         />

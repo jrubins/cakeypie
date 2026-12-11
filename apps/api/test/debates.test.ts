@@ -411,23 +411,55 @@ describe('reasons', () => {
     return ReasonSchema.array().parse(res.body);
   }
 
-  it('lists reasons for everyone, newest first, without who gave them', async () => {
+  /** Signs a user in on the web (development sign-in), so the site saves who they are. */
+  async function visitSignedIn(userId: string) {
+    const signIn = await request(app).post('/auth/dev-session').send({ userId }).expect(200);
+    const cookie = String(signIn.headers['set-cookie']).split(';')[0] ?? '';
+    await request(app).get('/auth/session').set('Cookie', cookie).expect(200);
+  }
+
+  it('lists reasons for everyone, newest first, with who gave them', async () => {
     const adder = await asNewUser();
     const thing = await addThing(adder, await startDebate(adder), unique('Pie'), 'definitely_b');
     const first = unique('Pastry on top');
     const second = unique('Custard, so pudding');
 
-    const voted = await voteWithReason(await asNewUser(), thing.id, 'mostly_b', `  ${first} `);
+    // This voter has visited the web app signed in, so the site knows their name (in
+    // development sign-in, their user ID). The other never has.
+    const named = uniqueUserId();
+    await visitSignedIn(named);
+    const voted = await voteWithReason(await bearer(named), thing.id, 'mostly_b', `  ${first} `);
     await voteWithReason(await asNewUser(), thing.id, 'undecided', second);
 
     expect(voted).toMatchObject({ myReason: first, reasonCount: 1 });
     // Read signed out: reasons are public.
     const reasons = await listReasons(thing.id);
-    expect(reasons.map(({ lean, reason }) => ({ lean, reason }))).toEqual([
-      { lean: 'undecided', reason: second },
-      { lean: 'mostly_b', reason: first },
+    expect(reasons.map(({ lean, reason, author }) => ({ lean, reason, author }))).toEqual([
+      { lean: 'undecided', reason: second, author: null },
+      { lean: 'mostly_b', reason: first, author: named },
     ]);
-    expect(Object.keys(reasons[0] ?? {}).sort()).toEqual(['lean', 'reason', 'updatedAt']);
+    expect(Object.keys(reasons[0] ?? {}).sort()).toEqual(['author', 'lean', 'reason', 'updatedAt']);
+  });
+
+  it("lists things with each side's newest reason", async () => {
+    const adder = await asNewUser();
+    const debate = await startDebate(adder);
+    const thing = await addThing(adder, debate, unique('Jaffa Cake'), 'undecided');
+    await voteWithReason(await asNewUser(), thing.id, 'definitely_a', unique('Old cake'));
+    const pie = unique('Pie');
+    await voteWithReason(await asNewUser(), thing.id, 'mostly_b', pie);
+    const cake = unique('New cake');
+    await voteWithReason(await asNewUser(), thing.id, 'mostly_a', cake);
+
+    const res = await request(app).get(`/debates/${debate.slug}/things`).expect(200);
+    const listed = ThingSchema.array()
+      .parse(res.body)
+      .find((t) => t.id === thing.id);
+    expect(listed?.reasonCount).toBe(3);
+    expect(listed?.topReasons.map(({ lean, reason }) => ({ lean, reason }))).toEqual([
+      { lean: 'mostly_a', reason: cake },
+      { lean: 'mostly_b', reason: pie },
+    ]);
   });
 
   it('gives a reason when adding a thing', async () => {

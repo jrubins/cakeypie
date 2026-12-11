@@ -3,6 +3,7 @@ import type { Thing } from '@app/shared';
 /** The ways the results can be listed. */
 export const RESULTS_ORDERS = [
   { key: 'votes', label: 'Most votes' },
+  { key: 'reasons', label: 'Most reasons' },
   { key: 'closest', label: 'Closest call' },
   { key: 'newest', label: 'Newest' },
 ] as const;
@@ -29,5 +30,6 @@ const lopsidedness = (thing: Thing) => {
 export function orderResults(things: Thing[], order: ResultsOrder): Thing[] {
   if (order === 'newest') return things;
   if (order === 'votes') return things.toSorted((x, y) => totalVotes(y) - totalVotes(x));
+  if (order === 'reasons') return things.toSorted((x, y) => y.reasonCount - x.reasonCount);
   return things.toSorted((x, y) => lopsidedness(x) - lopsidedness(y));
 }

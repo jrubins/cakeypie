@@ -17,6 +17,7 @@ import { sessionRouter } from './features/auth/session.routes.ts';
 import { healthRouter } from './features/health/health.routes.ts';
 import { createHealthService } from './features/health/health.service.ts';
 import { createDebatesService } from './features/debates/debates.service.ts';
+import { createProfilesService } from './features/profiles/profiles.service.ts';
 import { debatesRouter, thingsRouter } from './features/debates/debates.routes.ts';
 import { createImageDownloader, fetchOnce } from './features/images/image-download.ts';
 import { fixtureFetch } from './features/images/image-fixtures.ts';
@@ -91,7 +92,8 @@ export function createApp({
       ? createBlobImageStore(config.BLOB_READ_WRITE_TOKEN)
       : createDiskImageStore(imagesDir, `${config.WEB_URL}/api/images`),
   };
-  const services = { debates: createDebatesService(db, images) };
+  const profiles = createProfilesService(db);
+  const services = { debates: createDebatesService(db, images, profiles) };
 
   app.disable('x-powered-by');
   app.set('trust proxy', true);
@@ -114,7 +116,16 @@ export function createApp({
     app.use(mcpMetadataRouter(config.MCP_RESOURCE_URL, config.AUTHKIT_DOMAIN));
   }
   if (!config.BLOB_READ_WRITE_TOKEN) app.use('/images', imagesRouter(imagesDir));
-  app.use('/auth', sessionRouter({ webSessions, workos, webUrl: config.WEB_URL, trustedOrigins }));
+  app.use(
+    '/auth',
+    sessionRouter({
+      webSessions,
+      workos,
+      profiles,
+      webUrl: config.WEB_URL,
+      trustedOrigins,
+    }),
+  );
   if (config.AUTH_TEST_SECRET) {
     app.use('/auth', devAuthRouter(config.AUTH_TEST_SECRET, webSessions));
   }

@@ -1,5 +1,5 @@
-import { leanLabel, type Lean, type Reason } from '@app/shared';
-import { cn } from 'cn';
+import type { Reason } from '@app/shared';
+import { LeanChip } from './lean-chip';
 
 interface ReasonListProps {
   reasons: Reason[];
@@ -9,15 +9,7 @@ interface ReasonListProps {
   now?: Date;
 }
 
-const CHIP: Record<Lean, string> = {
-  definitely_a: 'bg-side-a text-side-a-foreground',
-  mostly_a: 'bg-side-a/15 text-side-a-text',
-  undecided: 'bg-muted text-foreground',
-  mostly_b: 'bg-side-b/25 text-side-b-text',
-  definitely_b: 'bg-side-b text-side-b-foreground',
-};
-
-/** Voters' reasons, newest first: each with the step it was given for, never who gave it. */
+/** Voters' reasons, newest first: each with who gave it and the step they chose. */
 export function ReasonList({ reasons, sideA, sideB, now = new Date() }: ReasonListProps) {
   if (reasons.length === 0) {
     return <p className="text-muted-foreground text-sm">Nobody has said why yet.</p>;
@@ -25,23 +17,19 @@ export function ReasonList({ reasons, sideA, sideB, now = new Date() }: ReasonLi
   return (
     <ul className="space-y-2.5">
       {reasons.map((reason) => (
-        <li key={`${reason.updatedAt} ${reason.reason}`} className="flex items-start gap-2 text-sm">
-          <span
-            className={cn(
-              'mt-px shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap',
-              CHIP[reason.lean],
-            )}
-          >
-            {leanLabel(reason.lean, sideA, sideB)}
-          </span>
-          <span className="min-w-0 break-words">{reason.reason}</span>
-          <time
-            dateTime={reason.updatedAt}
-            title={new Date(reason.updatedAt).toLocaleString()}
-            className="text-muted-foreground ml-auto shrink-0 text-xs"
-          >
-            {age(new Date(reason.updatedAt), now)}
-          </time>
+        <li key={`${reason.updatedAt} ${reason.reason}`} className="space-y-1 text-sm">
+          <div className="flex items-baseline gap-2">
+            <span className="min-w-0 truncate font-semibold">{reason.author ?? 'Someone'}</span>
+            <LeanChip lean={reason.lean} sideA={sideA} sideB={sideB} />
+            <time
+              dateTime={reason.updatedAt}
+              title={new Date(reason.updatedAt).toLocaleString()}
+              className="text-muted-foreground ml-auto shrink-0 text-xs"
+            >
+              {age(new Date(reason.updatedAt), now)}
+            </time>
+          </div>
+          <p className="break-words">{reason.reason}</p>
         </li>
       ))}
     </ul>
