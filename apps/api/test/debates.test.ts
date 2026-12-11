@@ -441,6 +441,25 @@ describe('reasons', () => {
     expect(Object.keys(reasons[0] ?? {}).sort()).toEqual(['author', 'lean', 'reason', 'updatedAt']);
   });
 
+  it("lists things with each side's newest reason", async () => {
+    const adder = await asNewUser();
+    const debate = await startDebate(adder);
+    const thing = await addThing(adder, debate, unique('Jaffa Cake'));
+    await voteWithReason(await asNewUser(), thing.id, 'definitely_a', unique('Old cake'));
+    const pie = unique('Pie');
+    await voteWithReason(await asNewUser(), thing.id, 'mostly_b', pie);
+    const cake = unique('New cake');
+    await voteWithReason(await asNewUser(), thing.id, 'mostly_a', cake);
+
+    const res = await request(app).get(`/debates/${debate.slug}/things`).expect(200);
+    const listed = ThingSchema.array().parse(res.body).find((t) => t.id === thing.id);
+    expect(listed?.reasonCount).toBe(3);
+    expect(listed?.topReasons.map(({ lean, reason }) => ({ lean, reason }))).toEqual([
+      { lean: 'mostly_a', reason: cake },
+      { lean: 'mostly_b', reason: pie },
+    ]);
+  });
+
   it('gives a reason when adding a thing', async () => {
     const auth = await asNewUser();
     const debate = await startDebate(auth);

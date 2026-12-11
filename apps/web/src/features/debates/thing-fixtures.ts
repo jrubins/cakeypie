@@ -30,6 +30,7 @@ export function makeThing(
     myLean: mine?.lean ?? null,
     myReason: mine?.reason ?? null,
     reasonCount: mine?.reason ? 1 : 0,
+    topReasons: [],
     imageUrl: null,
     sourceUrl: null,
   };

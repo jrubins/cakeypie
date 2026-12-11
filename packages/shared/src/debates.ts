@@ -64,6 +64,17 @@ export const DebateSlugParamsSchema = z.object({
   slug: z.string().regex(/^[\p{Ll}\p{Lo}\p{N}-]{1,200}$/u, 'Not a debate'),
 });
 
+/** One voter's reason, with who gave it. */
+export const ReasonSchema = z.object({
+  lean: LeanSchema,
+  reason: z.string(),
+  /** Who gave it (their name, or email without one); null if the site doesn't know. */
+  author: z.string().nullable(),
+  /** When it was last given or changed. */
+  updatedAt: z.iso.datetime(),
+});
+export type Reason = z.infer<typeof ReasonSchema>;
+
 /** A thing with everyone's tally and the signed-in user's own vote (never anyone else's). */
 export const ThingSchema = z.object({
   id: z.number().int(),
@@ -83,6 +94,11 @@ export const ThingSchema = z.object({
   myReason: z.string().nullable(),
   /** How many votes come with a reason (GET /things/:id/reasons lists them). */
   reasonCount: z.number().int().nonnegative(),
+  /**
+   * A few of its reasons to show with it in lists (the newest for each side), with who gave
+   * them. GET /things/:id/reasons lists them all.
+   */
+  topReasons: ReasonSchema.array(),
   /** The thing's picture (the site's own copy), if it has one. Its name is the caption. */
   imageUrl: z.string().nullable(),
   /** The page the picture came from, credited under it. */
@@ -165,17 +181,6 @@ export type CastVote = z.infer<typeof CastVoteSchema>;
 export const ThingIdParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
-
-/** One voter's reason, with who gave it. */
-export const ReasonSchema = z.object({
-  lean: LeanSchema,
-  reason: z.string(),
-  /** Who gave it (their name, or email without one); null if the site doesn't know. */
-  author: z.string().nullable(),
-  /** When it was last given or changed. */
-  updatedAt: z.iso.datetime(),
-});
-export type Reason = z.infer<typeof ReasonSchema>;
 
 /** A thing's tally, as the stats show it. */
 export const TallySchema = z.object({

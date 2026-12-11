@@ -105,6 +105,7 @@ describe('MCP endpoint', () => {
         bVotes: 1,
         leanVotes: { ...thing.leanVotes, mostly_b: 1 },
         reasonCount: 1,
+        topReasons: [expect.objectContaining({ lean: 'mostly_b', reason })],
       },
     ]);
 
