@@ -1,4 +1,4 @@
-import { leanSide, type Lean, type Thing } from '@app/shared';
+import { leanLabel, leanSide, type Lean, type Thing } from '@app/shared';
 import { cn } from 'cn';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -29,7 +29,8 @@ const NO_VOTES: Record<Lean, number> = {
 
 /**
  * One thing to vote on, on its own, on the slider. Everyone's votes stay hidden until the
- * user votes, so they say what they think rather than follow the crowd; then a "+1" floats
+ * user votes, so they say what they think rather than follow the crowd. The first vote waits
+ * for a "Lock in" tap, so a stray drag doesn't give the results away; then a "+1" floats
  * up, the picture shrinks out of the way, the bars above the slider grow in with the split,
  * and the card asks why.
  */
@@ -42,6 +43,8 @@ export function VoteCard({
   renderReasons,
 }: VoteCardProps) {
   const [showReasons, setShowReasons] = useState(false);
+  // Where the user put the slider before locking in their first vote.
+  const [choice, setChoice] = useState<Lean | null>(null);
   const voted = thing.myLean !== null;
   const side = thing.myLean ? leanSide(thing.myLean) : null;
   const reasonsId = `vote-${thing.id}-reasons`;
@@ -108,10 +111,11 @@ export function VoteCard({
           thingName={thing.name}
           sideA={sideA}
           sideB={sideB}
-          lean={thing.myLean}
+          lean={thing.myLean ?? choice}
           // Until the user votes, the bars above the slider stay flat; then they grow in.
           leanVotes={voted ? thing.leanVotes : NO_VOTES}
-          onChange={onVote}
+          // Once they've voted, moving the slider changes their vote straight away.
+          onChange={voted ? onVote : setChoice}
         />
         {voted ? (
           <>
@@ -155,9 +159,18 @@ export function VoteCard({
               </div>
             ) : null}
           </>
+        ) : choice ? (
+          <div className="flex flex-col items-center gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95">
+            <Button size="lg" className="h-12 w-full text-base" onClick={() => onVote(choice)}>
+              Lock in: {leanLabel(choice, sideA, sideB)}
+            </Button>
+            <p className="text-muted-foreground text-xs">
+              Not quite? Slide again. Everyone&rsquo;s votes show once you lock in.
+            </p>
+          </div>
         ) : (
           <p className="text-muted-foreground text-center text-xs">
-            Slide or tap to vote. Everyone&rsquo;s votes show once you do.
+            Slide or tap to pick. Everyone&rsquo;s votes show once you lock in.
           </p>
         )}
       </div>

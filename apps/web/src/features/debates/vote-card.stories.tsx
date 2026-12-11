@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor, fn, userEvent, within } from 'storybook/test';
+import { expect, fireEvent, waitFor, fn, userEvent, within } from 'storybook/test';
 import { REASONS, STORY_NOW } from './reason-fixtures';
 import { ReasonList } from './reason-list';
 import { makeThing } from './thing-fixtures';
@@ -24,7 +24,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Before voting, everyone's votes stay hidden; the slider votes. */
+/** Before voting, everyone's votes stay hidden; the slider picks and "Lock in" votes. */
 export const NotVoted: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
@@ -32,9 +32,17 @@ export const NotVoted: Story = {
     await expect(canvas.queryByRole('img', { name: /% Cake/ })).toBeNull();
     const slider = canvas.getByRole('slider', { name: 'Jaffa Cake: Cake or Pie?' });
     await expect(slider).toHaveAttribute('aria-valuetext', 'Not voted yet');
-    // Tapping the waiting handle in the middle votes "Can't decide".
+    // Tapping the waiting handle in the middle picks "Can't decide"; nothing is sent yet.
     await userEvent.click(slider);
-    await waitFor(() => expect(args.onVote).toHaveBeenCalledWith('undecided'));
+    await canvas.findByRole('button', { name: "Lock in: Can't decide" });
+    await expect(args.onVote).not.toHaveBeenCalled();
+    await expect(canvas.queryByRole('img', { name: /% Cake/ })).toBeNull();
+
+    // Changing their mind changes the pick; locking in votes.
+    // (Keys move the handle one step, as here.)
+    await fireEvent.change(slider, { target: { value: '1' } });
+    await userEvent.click(await canvas.findByRole('button', { name: 'Lock in: Mostly Cake' }));
+    await expect(args.onVote).toHaveBeenCalledWith('mostly_a');
   },
 };
 

@@ -165,11 +165,11 @@ export const CreateThingSchema = z
 export type CreateThing = z.infer<typeof CreateThingSchema>;
 
 /**
- * The web app's add form: a name, and the side the adder is sure it is (always given there:
- * the form has a button per side).
+ * The web app's add form: a name, and where the adder puts it on the slider (null if they add
+ * it without voting).
  */
-export const AddThingWithVoteSchema = z.object({ name: thingName, side: SideSchema });
-export type AddThingWithVote = z.infer<typeof AddThingWithVoteSchema>;
+export const AddThingFormSchema = z.object({ name: thingName, lean: LeanSchema.nullable() });
+export type AddThingValues = z.infer<typeof AddThingFormSchema>;
 
 /**
  * PUT /things/:id/vote: cast or change the signed-in user's vote. It replaces the whole vote,

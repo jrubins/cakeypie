@@ -20,11 +20,6 @@ import { ApiRequestError, apiRequest } from '@/lib/api';
  */
 export const LIVE_REFRESH_MS = 5000;
 
-export const debatesQueryOptions = queryOptions({
-  queryKey: ['debates'],
-  queryFn: () => apiRequest('/debates', DebateSchema.array()),
-});
-
 export const debateQueryOptions = (slug: string) =>
   queryOptions({
     queryKey: ['debates', slug],
@@ -65,7 +60,6 @@ export function useStartDebate() {
       apiRequest('/debates', DebateSchema, { method: 'POST', body: JSON.stringify(input) }),
     onSuccess: (debate) => {
       queryClient.setQueryData(debateQueryOptions(debate.slug).queryKey, debate);
-      return queryClient.invalidateQueries({ queryKey: debatesQueryOptions.queryKey, exact: true });
     },
   });
 }
@@ -89,7 +83,6 @@ function afterVote(queryClient: QueryClient, slug: string, thing: Thing) {
   // thing's reasons may have too.
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: reasonsQueryOptions(thing.id).queryKey }),
-    queryClient.invalidateQueries({ queryKey: debatesQueryOptions.queryKey, exact: true }),
     queryClient.invalidateQueries({ queryKey: debateQueryOptions(slug).queryKey, exact: true }),
     queryClient.invalidateQueries({ queryKey: statsQueryOptions(slug).queryKey }),
   ]);

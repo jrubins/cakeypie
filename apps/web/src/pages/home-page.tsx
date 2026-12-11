@@ -3,24 +3,18 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { SignInPrompt } from '@/components/sign-in-prompt';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  debatesQueryOptions,
-  originalDebateQueryOptions,
-  useStartDebate,
-} from '@/features/debates/queries';
+import { originalDebateQueryOptions, useStartDebate } from '@/features/debates/queries';
 import { votes } from '@/features/debates/split';
 import { StartDebateForm } from '@/features/debates/start-debate-form';
 import { useSignInFromHere } from '@/lib/return-to';
 import { useSession } from '@/lib/session';
 
 export function HomePage() {
-  const { data: debates } = useSuspenseQuery(debatesQueryOptions);
   const startDebate = useStartDebate();
   const navigate = useNavigate();
   const { user } = useSession();
   const signIn = useSignInFromHere();
   const { data: original } = useSuspenseQuery(originalDebateQueryOptions);
-  const others = debates.filter((d) => d.id !== original.id);
 
   return (
     <div className="space-y-10">
@@ -76,31 +70,6 @@ export function HomePage() {
           )}
         </CardContent>
       </Card>
-
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold">Newest debates</h2>
-        {others.length === 0 ? (
-          <p className="text-muted-foreground text-sm">None yet. Start the first one above.</p>
-        ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {others.map((debate) => (
-              <li key={debate.id}>
-                <Link
-                  to="/d/$slug"
-                  params={{ slug: debate.slug }}
-                  className="bg-card hover:border-foreground/30 focus-visible:ring-ring/50 block h-full space-y-1 rounded-xl border p-4 transition-colors outline-none focus-visible:ring-[3px]"
-                >
-                  <span className="block font-semibold break-words">
-                    {debate.sideA} <span className="text-muted-foreground font-normal">vs</span>{' '}
-                    {debate.sideB}
-                  </span>
-                  <span className="text-muted-foreground block text-sm">{counts(debate)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import type { Tally } from '@app/shared';
 import { cn } from 'cn';
 import { useId } from 'react';
-import { split, votes } from './split';
+import { votes } from './split';
 import { VoteSplit } from './vote-split';
 
 interface HighlightCardProps {
@@ -12,16 +12,25 @@ interface HighlightCardProps {
   tally: Tally | null;
   sideA: string;
   sideB: string;
+  /** How long its entrance waits, so a row of cards arrives one after another. */
+  delayMs?: number;
 }
 
 /** One stats highlight: a named thing with its split, or a note that nothing qualifies yet. */
-export function HighlightCard({ title, tone, tally, sideA, sideB }: HighlightCardProps) {
-  const share = tally ? split(tally.aVotes, tally.bVotes) : null;
+export function HighlightCard({
+  title,
+  tone,
+  tally,
+  sideA,
+  sideB,
+  delayMs = 0,
+}: HighlightCardProps) {
   const titleId = useId();
   return (
     <section
       aria-labelledby={titleId}
-      className="bg-card flex flex-col gap-2 rounded-xl border p-4"
+      className="bg-card fill-mode-both flex flex-col gap-2 rounded-xl border p-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-3 motion-safe:duration-500"
+      style={{ animationDelay: `${delayMs}ms` }}
     >
       <h3
         id={titleId}
@@ -34,12 +43,18 @@ export function HighlightCard({ title, tone, tally, sideA, sideB }: HighlightCar
       >
         {title}
       </h3>
-      {tally && share ? (
+      {tally ? (
         <>
           <p className="text-lg leading-tight font-semibold break-words">{tally.name}</p>
-          <VoteSplit sideA={sideA} sideB={sideB} aVotes={tally.aVotes} bVotes={tally.bVotes} />
+          <VoteSplit
+            sideA={sideA}
+            sideB={sideB}
+            aVotes={tally.aVotes}
+            bVotes={tally.bVotes}
+            labelled
+          />
           <p className="text-muted-foreground text-sm">
-            {share.a}% {sideA} · {share.b}% {sideB} · {votes(tally.aVotes + tally.bVotes)}
+            {votes(tally.aVotes + tally.bVotes)}
           </p>
         </>
       ) : (

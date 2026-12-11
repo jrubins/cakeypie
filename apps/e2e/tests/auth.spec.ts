@@ -62,7 +62,7 @@ test.describe('signed out', () => {
       .getByRole('navigation', { name: 'Debate' })
       .getByRole('link', { name: 'Stats' })
       .click();
-    await expect(page.getByText('say Cake', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Most voted' })).toBeVisible();
   });
 });
 

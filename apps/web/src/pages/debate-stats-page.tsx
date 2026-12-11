@@ -9,7 +9,6 @@ import {
   statsQueryOptions,
   thingsQueryOptions,
 } from '@/features/debates/queries';
-import { split } from '@/features/debates/split';
 import { yourTake } from '@/features/debates/your-take';
 import { YourTakeCard } from '@/features/debates/your-take-card';
 import { useSession } from '@/lib/session';
@@ -26,28 +25,20 @@ export function DebateStatsPage() {
   const { user } = useSession();
   const unvoted = things.filter((thing) => thing.myLean === null).length;
   const { sideA, sideB } = debate;
-  const share = split(stats.totals.aVotes, stats.totals.bVotes);
-  const tiles = [
-    { label: 'votes', value: String(stats.totals.votes), tone: 'text-foreground' },
-    { label: `say ${sideA}`, value: `${share.a}%`, tone: 'text-side-a-text' },
-    { label: `say ${sideB}`, value: `${share.b}%`, tone: 'text-side-b-text' },
-  ];
 
   return (
     <div className="space-y-6">
       <DebateHeader debate={debate} />
-      <dl className="grid grid-cols-3 gap-3">
-        {tiles.map(({ label, value, tone }) => (
-          <div key={label} className="bg-card flex flex-col-reverse rounded-xl border p-4">
-            <dt className="text-muted-foreground text-sm break-words">{label}</dt>
-            <dd className={`text-3xl font-bold tabular-nums ${tone}`}>{value}</dd>
-          </div>
-        ))}
-      </dl>
       <section aria-label="Highlights" className="grid gap-3 sm:grid-cols-3">
         <HighlightCard title={`Most ${sideA}`} tone="a" tally={stats.mostA} {...debate} />
-        <HighlightCard title={`Most ${sideB}`} tone="b" tally={stats.mostB} {...debate} />
-        <HighlightCard title="Most divisive" tally={stats.mostDivisive} {...debate} />
+        <HighlightCard
+          title={`Most ${sideB}`}
+          tone="b"
+          tally={stats.mostB}
+          delayMs={100}
+          {...debate}
+        />
+        <HighlightCard title="Most divisive" tally={stats.mostDivisive} delayMs={200} {...debate} />
       </section>
       {user ? (
         <YourTakeCard
