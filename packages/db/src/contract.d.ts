@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'bb63d74cae4c817a56d7cb26e4a30354f2c639620e72754af61a3d7e81ad951f'>;
+  StorageHashBase<'bcea4c5a081b81e3da5144996a4ea4f50f84b04b5ea503f14dc00af39bcdd8ac'>;
 export type ExecutionHash =
   ExecutionHashBase<'ed42a15ae850689fd975000a49f9b9dadeafb38c79238217a3ffa1f51dbec7a2'>;
 export type ProfileHash =
@@ -355,7 +355,9 @@ export namespace Models {
   export type public_Vote = {
     createdAt: FieldOutputTypes['public']['Vote']['createdAt'];
     id: FieldOutputTypes['public']['Vote']['id'];
+    reason: FieldOutputTypes['public']['Vote']['reason'];
     side: FieldOutputTypes['public']['Vote']['side'];
+    sure: FieldOutputTypes['public']['Vote']['sure'];
     thingId: FieldOutputTypes['public']['Vote']['thingId'];
     updatedAt: FieldOutputTypes['public']['Vote']['updatedAt'];
     userId: FieldOutputTypes['public']['Vote']['userId'];
@@ -622,10 +624,26 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly reason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly side: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly sure: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
                   readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
                   readonly many: false;
                 };
                 readonly thingId: {
@@ -655,6 +673,12 @@ type ContractBase = Omit<
                   readonly name: 'Vote_thingId_idx_ef429fb4';
                   readonly prefix: 'Vote_thingId_idx';
                   readonly columns: readonly ['thingId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'Vote_thingId_updatedAt_idx_8b80caa3';
+                  readonly prefix: 'Vote_thingId_updatedAt_idx';
+                  readonly columns: readonly ['thingId', 'updatedAt'];
                   readonly unique: false;
                 },
               ];
@@ -905,9 +929,17 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
-              readonly side: {
-                readonly nullable: false;
+              readonly reason: {
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly side: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sure: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
               readonly thingId: {
                 readonly nullable: false;
@@ -946,7 +978,9 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly id: { readonly column: 'id' };
+                readonly reason: { readonly column: 'reason' };
                 readonly side: { readonly column: 'side' };
+                readonly sure: { readonly column: 'sure' };
                 readonly thingId: { readonly column: 'thingId' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };

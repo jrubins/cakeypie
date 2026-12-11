@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 // Debates ("Cake vs Pie") are comparisons anyone can start. Each holds things to vote on
-// ("Cheesecake"), and each user has at most one vote per thing: side a or side b.
+// ("Cheesecake"), and each user has at most one vote per thing: a step on a five-step slider
+// from definitely the first side (a) to definitely the second (b).
 
 /** The debate every site starts with. */
 export const ORIGINAL_DEBATE = { sideA: 'Cake', sideB: 'Pie' } as const;
@@ -9,6 +10,27 @@ export const ORIGINAL_DEBATE = { sideA: 'Cake', sideB: 'Pie' } as const;
 /** Which side of its debate a vote is on: the first side (a) or the second (b). */
 export const SideSchema = z.enum(['a', 'b']);
 export type Side = z.infer<typeof SideSchema>;
+
+/**
+ * Where a vote stands on the slider between the two sides, from the first side to the second.
+ * "Mostly" still counts for its side; "undecided" counts for neither.
+ */
+export const LEANS = ['definitely_a', 'mostly_a', 'undecided', 'mostly_b', 'definitely_b'] as const;
+export const LeanSchema = z.enum(LEANS);
+export type Lean = z.infer<typeof LeanSchema>;
+
+/** The side a lean counts for, if any. */
+export function leanSide(lean: Lean): Side | null {
+  if (lean === 'undecided') return null;
+  return lean.endsWith('_a') ? 'a' : 'b';
+}
+
+/** How a lean reads, given the debate's sides: "Definitely Cake", "Can't decide". */
+export function leanLabel(lean: Lean, sideA: string, sideB: string): string {
+  if (lean === 'undecided') return "Can't decide";
+  const side = leanSide(lean) === 'a' ? sideA : sideB;
+  return `${lean.startsWith('definitely') ? 'Definitely' : 'Mostly'} ${side}`;
+}
 
 const sideName = (label: string) =>
   z
@@ -48,9 +70,19 @@ export const ThingSchema = z.object({
   debateId: z.number().int(),
   name: z.string(),
   createdAt: z.iso.datetime(),
+  /** Votes counting for each side ("definitely" or "mostly" it). */
   aVotes: z.number().int().nonnegative(),
   bVotes: z.number().int().nonnegative(),
+  /** Votes at each step of the slider, "undecided" included. */
+  leanVotes: z.record(LeanSchema, z.number().int().nonnegative()),
+  /** The side the signed-in user's vote counts for (null if they can't decide, or haven't voted). */
   myVote: SideSchema.nullable(),
+  /** Where the signed-in user's vote stands, if they voted. */
+  myLean: LeanSchema.nullable(),
+  /** The reason the signed-in user gave for their vote, if they gave one. */
+  myReason: z.string().nullable(),
+  /** How many votes come with a reason (GET /things/:id/reasons lists them). */
+  reasonCount: z.number().int().nonnegative(),
   /** The thing's picture (the site's own copy), if it has one. Its name is the caption. */
   imageUrl: z.string().nullable(),
   /** The page the picture came from, credited under it. */
@@ -62,6 +94,18 @@ export type Thing = z.infer<typeof ThingSchema>;
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
 /** The largest picture accepted, in bytes (10 MB). */
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+/** The longest reason a voter can give. */
+export const MAX_REASON_LENGTH = 280;
+
+const voteReason = z
+  .string()
+  .trim()
+  .max(MAX_REASON_LENGTH, `Keep it under ${MAX_REASON_LENGTH} characters`)
+  .describe(
+    'Optional: why, in a sentence or two. Shown to everyone with the vote, never with who ' +
+      'gave it. Leave it out (or empty) for no reason.',
+  );
 
 const webUrl = (protocol: RegExp, message: string) =>
   z.url({ protocol, error: message }).max(2048, 'Keep URLs under 2048 characters');
@@ -80,7 +124,7 @@ const thingName = z
 export const CreateThingSchema = z
   .object({
     name: thingName,
-    side: SideSchema.optional().describe(
+    lean: LeanSchema.optional().describe(
       "The adder's vote. Leave it out to add the thing without voting.",
     ),
     imageUrl: webUrl(/^https$/, 'Use an https:// image URL')
@@ -92,24 +136,44 @@ export const CreateThingSchema = z
     sourceUrl: webUrl(/^https?$/, 'Use an http:// or https:// URL')
       .optional()
       .describe('The page the image came from, shown as a credit link under it.'),
+    reason: voteReason.optional(),
   })
   .refine((t) => t.sourceUrl === undefined || t.imageUrl !== undefined, {
     message: 'A source is the credit for an image: give an imageUrl too',
     path: ['sourceUrl'],
+  })
+  .refine((t) => t.reason === undefined || t.lean !== undefined, {
+    message: 'A reason explains a vote: give a lean too',
+    path: ['reason'],
   });
 export type CreateThing = z.infer<typeof CreateThingSchema>;
 
-/** The web app's add form: a name, and the side the adder votes for (always given there). */
+/**
+ * The web app's add form: a name, and the side the adder is sure it is (always given there:
+ * the form has a button per side).
+ */
 export const AddThingWithVoteSchema = z.object({ name: thingName, side: SideSchema });
 export type AddThingWithVote = z.infer<typeof AddThingWithVoteSchema>;
 
-/** PUT /things/:id/vote: cast or change the signed-in user's vote. */
-export const CastVoteSchema = z.object({ side: SideSchema });
+/**
+ * PUT /things/:id/vote: cast or change the signed-in user's vote. It replaces the whole vote,
+ * so a vote sent without a reason has none.
+ */
+export const CastVoteSchema = z.object({ lean: LeanSchema, reason: voteReason.optional() });
 export type CastVote = z.infer<typeof CastVoteSchema>;
 
 export const ThingIdParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
+
+/** One voter's reason, without who gave it. */
+export const ReasonSchema = z.object({
+  lean: LeanSchema,
+  reason: z.string(),
+  /** When it was last given or changed. */
+  updatedAt: z.iso.datetime(),
+});
+export type Reason = z.infer<typeof ReasonSchema>;
 
 /** A thing's tally, as the stats show it. */
 export const TallySchema = z.object({

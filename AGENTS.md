@@ -118,8 +118,10 @@ Not enforced by tooling, so check yourself:
 - **Debates are the exception:** debates and things are shared by everyone. They record
   `createdById`; anyone can read them, signed in or not (`optionalUser`), and anyone signed
   in can add to them; only whoever added a thing can remove it (anyone else gets a 403, since
-  the thing is visible to them). Votes are per user (`userId`), and a user's own vote is the
-  only per-user data the API returns (`myVote`).
+  the thing is visible to them). Votes are per user (`userId`): a step on a five-step slider
+  (`lean`: definitely or mostly a side, or undecided; stored as `side` + `sure`), with an
+  optional reason. A user's own vote is the only per-user data the API returns (`myLean`,
+  `myReason`); everyone's reasons are public but never say whose they are.
 - **Fetching URLs someone gave us** goes through `features/images/image-download.ts`, never a
   plain `fetch`: https only, public addresses only (checked at connect time, on every
   redirect), a size cap and a timeout. Tests use the images.example fixtures

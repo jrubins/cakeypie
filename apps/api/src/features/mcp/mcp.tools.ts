@@ -4,6 +4,7 @@ import {
   CreateThingSchema,
   DebateSchema,
   DebateSlugParamsSchema,
+  ReasonSchema,
   StatsSchema,
   ThingIdParamsSchema,
   ThingSchema,
@@ -16,8 +17,14 @@ export interface McpServices {
   debates: DebatesService;
 }
 
+/** The MCP server's version, sent to clients when they connect. */
+export const MCP_VERSION = '2.0.0';
+
 const SIDES =
-  'Votes name a side by letter: "a" is the debate\'s first side (sideA), "b" its second (sideB).';
+  'Sides go by letter: "a" is the debate\'s first side (sideA), "b" its second (sideB). A ' +
+  'vote is a lean, a step on a slider between them: definitely_a, mostly_a, undecided ' +
+  "(can't decide), mostly_b or definitely_b. aVotes and bVotes count the votes for each " +
+  'side ("mostly" included, "undecided" in neither); leanVotes counts each step.';
 
 /**
  * The tools an MCP client (e.g. Claude) can call, all acting as `userId`. A fresh server is
@@ -25,7 +32,10 @@ const SIDES =
  * Tool inputs reuse the shared Zod schemas, exactly like the REST API.
  */
 export function createMcpServer(services: McpServices, userId: string): McpServer {
-  const server = new McpServer({ name: 'cakeypie', version: '1.0.0' });
+  // Bump the version whenever a tool or its inputs change: clients that keep a copy of the
+  // tool list (Claude, for one) compare it when they connect.
+  // 2.0.0: add_thing takes a picture, and votes are a lean with a reason.
+  const server = new McpServer({ name: 'cakeypie', version: MCP_VERSION });
   const { debates } = services;
   const result = <T extends object>(output: T) => ({
     content: [{ type: 'text' as const, text: JSON.stringify(output) }],
@@ -63,9 +73,10 @@ export function createMcpServer(services: McpServices, userId: string): McpServe
     {
       title: 'List things in a debate',
       description:
-        "List a debate's things (newest first), each with its vote counts per side, the " +
-        "signed-in user's own vote, and its image URL and image source page if it has a " +
-        `picture. Things nobody has voted on yet are included. ${SIDES}`,
+        "List a debate's things (newest first), each with its vote counts, the signed-in " +
+        "user's own vote (myLean) and reason, how many votes came with a reason, and its " +
+        'image URL and image source page if it has a picture. Things nobody has voted on yet ' +
+        `are included. ${SIDES}`,
       inputSchema: DebateSlugParamsSchema,
       outputSchema: z.object({ things: ThingSchema.array() }),
       annotations: { readOnlyHint: true },
@@ -79,8 +90,8 @@ export function createMcpServer(services: McpServices, userId: string): McpServe
       title: 'Add a thing',
       description:
         'Add something to a debate for people to vote on, optionally with a picture. With ' +
-        "a side, the signed-in user's vote is recorded too; without one, it starts with no " +
-        'votes. If the debate already has a thing with that name (ignoring case), the vote ' +
+        "a lean, the signed-in user's vote is recorded too (with a reason, if given); " +
+        'without one, it starts with no votes. If the debate already has a thing with that name (ignoring case), the vote ' +
         'goes to it, unless an imageUrl is given: then it is an error, so the picture is ' +
         'never silently dropped. The image (https; JPEG, PNG, WebP or GIF; up to 10 MB) is ' +
         "downloaded and the site keeps its own copy; if it can't be downloaded, nothing is " +
@@ -112,12 +123,29 @@ export function createMcpServer(services: McpServices, userId: string): McpServe
     'vote',
     {
       title: 'Vote',
-      description: `Cast or change the signed-in user's vote on a thing, by id. ${SIDES}`,
+      description:
+        "Cast or change the signed-in user's vote on a thing, by id, optionally with a reason " +
+        'saying why. This replaces their whole vote: a vote without a reason clears any ' +
+        `reason they gave before. ${SIDES}`,
       inputSchema: ThingIdParamsSchema.extend(CastVoteSchema.shape),
       outputSchema: ThingSchema,
       annotations: { idempotentHint: true },
     },
-    async ({ id, side }) => result(await debates.vote(userId, id, side)),
+    async ({ id, lean, reason }) => result(await debates.vote(userId, id, lean, reason)),
+  );
+
+  server.registerTool(
+    'list_reasons',
+    {
+      title: 'List reasons',
+      description:
+        'The reasons voters gave for their votes on a thing (by id), newest first, each with ' +
+        `its lean. Never says who gave them. ${SIDES}`,
+      inputSchema: ThingIdParamsSchema,
+      outputSchema: z.object({ reasons: ReasonSchema.array() }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ id }) => result({ reasons: await debates.listReasons(id) }),
   );
 
   server.registerTool(

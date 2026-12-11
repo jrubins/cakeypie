@@ -64,15 +64,23 @@ model Thing {
 }
 
 // One user's vote on one thing. A user has at most one vote per thing and can change it.
+// The index lists a thing's reasons, newest first.
 model Vote {
   id        Int                @id @default(autoincrement())
   thingId   Int
   thing     Thing              @relation(fields: [thingId], references: [id], onDelete: Cascade)
   // The voter (WorkOS `sub`). A user only ever sees their own vote, never who voted how.
   userId    String
-  side      Side
+  // Where they stand, on a five-step slider: definitely or mostly one side (`side`, and
+  // `sure` for definitely), or can't decide (no side).
+  side      Side?
+  sure      Boolean            @default(true)
+  // Why they voted that way, in their own words (optional). Everyone sees reasons, but never
+  // whose they are.
+  reason    String?
   createdAt DateTime           @default(now()) @onCreate(now())
   updatedAt temporal.UpdatedAt
 
   @@unique([thingId, userId])
+  @@index([thingId, updatedAt])
 }

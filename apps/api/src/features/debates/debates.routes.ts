@@ -48,8 +48,8 @@ export function debatesRouter(debates: DebatesService): Router {
 }
 
 /**
- * /things: one thing, the signed-in user's vote on it, and removing it (only whoever added
- * it). Reading is public.
+ * /things: one thing, the signed-in user's vote on it, the reasons voters gave, and removing
+ * it (only whoever added it). Reading is public.
  */
 export function thingsRouter(debates: DebatesService): Router {
   const router = Router();
@@ -67,8 +67,13 @@ export function thingsRouter(debates: DebatesService): Router {
 
   router.put('/:id/vote', async (req, res) => {
     const { id } = validate(ThingIdParamsSchema, req.params);
-    const { side } = validate(CastVoteSchema, req.body);
-    res.json(await debates.vote(currentUserId(req), id, side));
+    const { lean, reason } = validate(CastVoteSchema, req.body);
+    res.json(await debates.vote(currentUserId(req), id, lean, reason));
+  });
+
+  router.get('/:id/reasons', async (req, res) => {
+    const { id } = validate(ThingIdParamsSchema, req.params);
+    res.json(await debates.listReasons(id));
   });
 
   router.delete('/:id/vote', async (req, res) => {

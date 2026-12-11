@@ -3,7 +3,10 @@ import {
   CreateDebateSchema,
   CreateThingSchema,
   DebateSlugParamsSchema,
+  LEANS,
   debateSlug,
+  leanLabel,
+  leanSide,
   normalizeName,
 } from './debates.ts';
 
@@ -40,14 +43,14 @@ describe('CreateDebateSchema', () => {
 });
 
 describe('CreateThingSchema', () => {
-  it('needs only a name: the side and image are optional', () => {
+  it('needs only a name: the vote and image are optional', () => {
     expect(CreateThingSchema.parse({ name: ' Trifle ' })).toEqual({ name: 'Trifle' });
   });
 
   it('takes an https image with an http(s) source page', () => {
     const thing = {
       name: 'Trifle',
-      side: 'a',
+      lean: 'mostly_a',
       imageUrl: 'https://example.com/trifle.jpg',
       sourceUrl: 'http://example.com/recipes/trifle',
     };
@@ -75,6 +78,35 @@ describe('CreateThingSchema', () => {
       sourceUrl: 'https://example.com/recipes/trifle',
     });
     expect(result.error?.issues[0]?.path).toEqual(['sourceUrl']);
+  });
+
+  it('takes a reason only with a vote, trimmed and at most 280 characters', () => {
+    expect(
+      CreateThingSchema.parse({ name: 'Trifle', lean: 'undecided', reason: ' Custard? ' }),
+    ).toEqual({ name: 'Trifle', lean: 'undecided', reason: 'Custard?' });
+    expect(
+      CreateThingSchema.safeParse({ name: 'Trifle', reason: 'Custard' }).error?.issues[0]?.path,
+    ).toEqual(['reason']);
+    expect(
+      CreateThingSchema.safeParse({ name: 'Trifle', lean: 'mostly_b', reason: 'x'.repeat(281) })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('leans', () => {
+  it('count for a side, except undecided', () => {
+    expect(LEANS.map(leanSide)).toEqual(['a', 'a', null, 'b', 'b']);
+  });
+
+  it("read with the debate's sides", () => {
+    expect(LEANS.map((lean) => leanLabel(lean, 'Cake', 'Pie'))).toEqual([
+      'Definitely Cake',
+      'Mostly Cake',
+      "Can't decide",
+      'Mostly Pie',
+      'Definitely Pie',
+    ]);
   });
 });
 

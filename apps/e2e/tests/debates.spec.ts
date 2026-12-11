@@ -1,4 +1,4 @@
-import { DebateSchema, ThingSchema, type Debate, type Side } from '@app/shared';
+import { DebateSchema, ThingSchema, type Debate, type Lean } from '@app/shared';
 import type { APIRequestContext } from '@playwright/test';
 import { anotherUser, expect, test, unique } from './fixtures.ts';
 
@@ -10,15 +10,15 @@ async function startDebate(api: APIRequestContext, sideA = side('Cake'), sideB =
   return DebateSchema.parse(await res.json());
 }
 
-async function addThing(api: APIRequestContext, debate: Debate, name: string, vote: Side) {
-  const res = await api.post(`/debates/${debate.slug}/things`, { data: { name, side: vote } });
+async function addThing(api: APIRequestContext, debate: Debate, name: string, lean?: Lean) {
+  const res = await api.post(`/debates/${debate.slug}/things`, { data: { name, lean } });
   return ThingSchema.parse(await res.json());
 }
 
 test.describe('home page', () => {
   test('features the original debate and lists others', async ({ page, api, capture }) => {
     const debate = await startDebate(api, side('Hot dog'), 'Sandwich');
-    await addThing(api, debate, unique('Footlong'), 'b');
+    await addThing(api, debate, unique('Footlong'), 'definitely_b');
     await page.goto('/');
 
     await expect(page.getByRole('heading', { level: 1, name: 'Settle it.' })).toBeVisible();
@@ -63,7 +63,7 @@ test.describe('debate page', () => {
     // Someone else has voted on a thing already: this user's vote joins theirs.
     const other = await anotherUser(playwright);
     const name = unique('Cheesecake');
-    await addThing(other, debate, name, 'a');
+    await addThing(other, debate, name, 'definitely_a');
     await other.dispose();
     await page.goto(`/d/${debate.slug}`);
 
@@ -72,26 +72,51 @@ test.describe('debate page', () => {
     await page.getByRole('button', { name: `It’s ${debate.sideA}` }).click();
 
     const card = page.getByRole('article', { name });
-    await expect(card).toContainText(`You said ${debate.sideA}. Everyone agrees.`);
-    await expect(card.getByRole('button', { name: `${debate.sideA} 2 votes` })).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    await expect(card).toContainText(`You said Definitely ${debate.sideA}. So does 1 other.`);
+    await expect(card.getByRole('slider')).toHaveAttribute(
+      'aria-valuetext',
+      `Definitely ${debate.sideA}`,
     );
-    await expect(page.getByRole('textbox')).toHaveValue('');
+    await expect(page.getByLabel(`Add something: is it ${debate.sideA} or Pie?`)).toHaveValue('');
     await capture('debate-after-vote');
   });
 
-  test('changes and takes back a vote', async ({ page, api }) => {
+  test('votes on the slider, says why, and takes the vote back', async ({ page, api, capture }) => {
     const debate = await startDebate(api);
-    const thing = await addThing(api, debate, unique('Pop-Tart'), 'a');
+    const thing = await addThing(api, debate, unique('Pop-Tart'));
     await page.goto(`/d/${debate.slug}`);
     const card = page.getByRole('article', { name: thing.name });
+    const slider = card.getByRole('slider', { name: `${thing.name}: ${debate.sideA} or Pie?` });
 
-    await card.getByRole('button', { name: 'Pie 0 votes' }).click();
-    await expect(card).toContainText('You said Pie. You’re the first to vote.');
-    await expect(card.getByRole('button', { name: `${debate.sideA} 0 votes` })).toBeVisible();
+    // The handle waits in the middle; one step right is "Mostly Pie".
+    await slider.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(card).toContainText('You said Mostly Pie. You’re the first to say so.');
 
-    await card.getByRole('button', { name: 'Pie 1 vote' }).click();
+    const reason = unique('Frosting on top, but it is pastry');
+    await card.getByLabel(/Why\?/).fill(reason);
+    await card.getByRole('button', { name: 'Save reason' }).click();
+    await expect(card.getByText(reason)).toBeVisible();
+
+    // Moving along the same side keeps the reason.
+    await slider.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(card).toContainText('You said Definitely Pie.');
+    await expect(card.getByRole('button', { name: 'Edit your reason' })).toBeVisible();
+    await card.getByRole('button', { name: '1 reason' }).click();
+    await expect(card.getByRole('listitem')).toContainText(`Definitely Pie${reason}`);
+    await capture('debate-reasons');
+
+    // Crossing to the other side drops it: it argued for Pie.
+    await slider.focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(card).toContainText(`You said Mostly ${debate.sideA}.`);
+    await expect(card.getByLabel(/Why\?/)).toHaveValue('');
+    await expect(card.getByRole('button', { name: '1 reason' })).toHaveCount(0);
+
+    await card.getByRole('button', { name: 'Take back my vote' }).click();
     await expect(card).toContainText('No votes yet. Be the first.');
   });
 
@@ -107,8 +132,8 @@ test.describe('debate page', () => {
   test('works on a phone', async ({ page, api, capture }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const debate = await startDebate(api, side('Hot dog'), 'Sandwich');
-    await addThing(api, debate, unique('Corn dog'), 'a');
-    await addThing(api, debate, unique('Burrito'), 'b');
+    await addThing(api, debate, unique('Corn dog'), 'definitely_a');
+    await addThing(api, debate, unique('Burrito'), 'definitely_b');
     await page.goto(`/d/${debate.slug}`);
 
     await expect(page.getByRole('article')).toHaveCount(2);
@@ -127,7 +152,7 @@ test.describe('debate page', () => {
   });
 });
 
-test('shows pictures above the vote buttons, and things nobody has voted on', async ({
+test('shows pictures above the slider, and things nobody has voted on', async ({
   page,
   api,
   capture,
@@ -139,7 +164,7 @@ test('shows pictures above the vote buttons, and things nobody has voted on', as
   await api.post(`/debates/${debate.slug}/things`, {
     data: {
       name: pictured,
-      side: 'a',
+      lean: 'definitely_a',
       imageUrl: 'https://images.example/cake.png',
       sourceUrl: 'https://www.example.com/recipes/victoria-sponge',
     },
@@ -164,15 +189,15 @@ test('shows pictures above the vote buttons, and things nobody has voted on', as
 
 test('stats page sums up the votes', async ({ page, api, playwright, capture }) => {
   const debate = await startDebate(api);
-  const cheesecake = await addThing(api, debate, 'Cheesecake', 'a');
-  const quiche = await addThing(api, debate, 'Quiche', 'b');
-  const jaffa = await addThing(api, debate, 'Jaffa Cake', 'a');
-  await addThing(api, debate, 'Pork pie', 'b');
+  const cheesecake = await addThing(api, debate, 'Cheesecake', 'definitely_a');
+  const quiche = await addThing(api, debate, 'Quiche', 'definitely_b');
+  const jaffa = await addThing(api, debate, 'Jaffa Cake', 'definitely_a');
+  await addThing(api, debate, 'Pork pie', 'definitely_b');
   for (const jaffaSide of ['b', 'b', 'a'] as const) {
     const voter = await anotherUser(playwright);
-    await voter.put(`/things/${cheesecake.id}/vote`, { data: { side: 'a' } });
-    await voter.put(`/things/${quiche.id}/vote`, { data: { side: 'b' } });
-    await voter.put(`/things/${jaffa.id}/vote`, { data: { side: jaffaSide } });
+    await voter.put(`/things/${cheesecake.id}/vote`, { data: { lean: 'definitely_a' } });
+    await voter.put(`/things/${quiche.id}/vote`, { data: { lean: 'mostly_b' } });
+    await voter.put(`/things/${jaffa.id}/vote`, { data: { lean: `definitely_${jaffaSide}` } });
     await voter.dispose();
   }
   await page.goto(`/d/${debate.slug}`);

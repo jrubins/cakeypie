@@ -14,18 +14,18 @@ test.describe('signed out', () => {
       await (await api.post('/debates', { data: { sideA: unique('Cake'), sideB: 'Pie' } })).json(),
     );
     const name = unique('Trifle');
-    await api.post(`/debates/${debate.slug}/things`, { data: { name, side: 'a' } });
+    await api.post(`/debates/${debate.slug}/things`, { data: { name, lean: 'definitely_a' } });
 
     await page.goto(`/d/${debate.slug}`);
     await expect(
       page.getByRole('heading', { level: 1, name: `${debate.sideA} or Pie?` }),
     ).toBeVisible();
     const card = page.getByRole('article', { name });
-    await expect(card.getByText('1 vote so far. Which is it?')).toBeVisible();
+    await expect(card).toContainText(`1 vote: 100% lean ${debate.sideA}. Where do you stand?`);
     await expect(page.getByText('Sign in to vote and add things.')).toBeVisible();
     await capture('debate-signed-out');
 
-    await card.getByRole('button', { name: 'Pie 0 votes' }).click();
+    await card.getByRole('slider').click();
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     await page.getByLabel('User ID').fill(`e2e-signin-${randomUUID()}`);
     await page.getByRole('button', { name: 'Sign in' }).click();
@@ -33,11 +33,10 @@ test.describe('signed out', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: `${debate.sideA} or Pie?` }),
     ).toBeVisible();
-    await card.getByRole('button', { name: 'Pie 0 votes' }).click();
-    await expect(card.getByRole('button', { name: 'Pie 1 vote' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    // Tapping the waiting handle in the middle votes "Can't decide".
+    await card.getByRole('slider').click();
+    await expect(card).toContainText("You said Can't decide.");
+    await expect(card.getByRole('slider')).toHaveAttribute('aria-valuetext', "Can't decide");
 
     // The session is an HttpOnly cookie on the web app's origin, so it survives a reload.
     const cookies = await page.context().cookies();
@@ -84,15 +83,12 @@ test("counts other users' votes without showing them as mine", async ({
   );
   const name = unique('Trifle');
   const other = await anotherUser(playwright);
-  await other.post(`/debates/${debate.slug}/things`, { data: { name, side: 'a' } });
+  await other.post(`/debates/${debate.slug}/things`, { data: { name, lean: 'definitely_a' } });
   await other.dispose();
 
   await page.goto(`/d/${debate.slug}`);
 
   const card = page.getByRole('article', { name });
-  await expect(card.getByRole('button', { name: `${debate.sideA} 1 vote` })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
-  await expect(card.getByText('1 vote so far. Which is it?')).toBeVisible();
+  await expect(card.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Not voted yet');
+  await expect(card).toContainText(`1 vote: 100% lean ${debate.sideA}. Where do you stand?`);
 });

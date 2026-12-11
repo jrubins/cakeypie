@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { ApiErrorSchema, DebateSchema, StatsSchema, ThingSchema } from '@app/shared';
+import { ApiErrorSchema, DebateSchema, ReasonSchema, StatsSchema, ThingSchema } from '@app/shared';
 import express from 'express';
 import { pino } from 'pino';
 import { pinoHttp } from 'pino-http';
@@ -9,6 +9,7 @@ import request from 'supertest';
 import { z } from 'zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mcpMetadataRouter } from '../src/features/mcp/mcp.routes.ts';
+import { MCP_VERSION } from '../src/features/mcp/mcp.tools.ts';
 import { errorHandler } from '../src/middleware/error-handler.ts';
 import { bearer, createTestApp, TEST_IMAGE_URL, unique, uniqueUserId } from './helpers.ts';
 
@@ -52,8 +53,11 @@ describe('MCP endpoint', () => {
         'withdraw_vote',
         'get_stats',
         'remove_thing',
+        'list_reasons',
       ]),
     );
+    // Clients that keep a copy of the tool list compare this to notice the tools changed.
+    expect(client.getServerVersion()).toMatchObject({ name: 'cakeypie', version: MCP_VERSION });
     await client.close();
   });
 
@@ -68,21 +72,41 @@ describe('MCP endpoint', () => {
     const { slug } = DebateSchema.parse(started.structuredContent);
     const name = unique('Footlong');
 
-    const added = await alice.callTool({ name: 'add_thing', arguments: { slug, name, side: 'a' } });
+    const added = await alice.callTool({
+      name: 'add_thing',
+      arguments: { slug, name, lean: 'definitely_a' },
+    });
     const thing = ThingSchema.parse(added.structuredContent);
     expect(thing).toMatchObject({ name, aVotes: 1, myVote: 'a' });
 
-    const voted = await bob.callTool({ name: 'vote', arguments: { id: thing.id, side: 'b' } });
+    const reason = unique('It has bread');
+    const voted = await bob.callTool({
+      name: 'vote',
+      arguments: { id: thing.id, lean: 'mostly_b', reason },
+    });
     expect(ThingSchema.parse(voted.structuredContent)).toMatchObject({
       aVotes: 1,
       bVotes: 1,
       myVote: 'b',
+      myLean: 'mostly_b',
+      myReason: reason,
     });
+    const reasons = await alice.callTool({ name: 'list_reasons', arguments: { id: thing.id } });
+    expect(
+      z.object({ reasons: ReasonSchema.array() }).parse(reasons.structuredContent).reasons,
+    ).toEqual([expect.objectContaining({ lean: 'mostly_b', reason })]);
 
     // Each user sees everyone's tally but only their own vote.
     const ThingList = z.object({ things: ThingSchema.array() });
     const aliceList = await alice.callTool({ name: 'list_things', arguments: { slug } });
-    expect(ThingList.parse(aliceList.structuredContent).things).toEqual([{ ...thing, bVotes: 1 }]);
+    expect(ThingList.parse(aliceList.structuredContent).things).toEqual([
+      {
+        ...thing,
+        bVotes: 1,
+        leanVotes: { ...thing.leanVotes, mostly_b: 1 },
+        reasonCount: 1,
+      },
+    ]);
 
     const withdrawn = await bob.callTool({ name: 'withdraw_vote', arguments: { id: thing.id } });
     expect(ThingSchema.parse(withdrawn.structuredContent).myVote).toBeNull();
@@ -166,7 +190,7 @@ describe('MCP endpoint', () => {
     const client = await connect(uniqueUserId());
     const result = await client.callTool({
       name: 'add_thing',
-      arguments: { slug: 'cake-vs-pie', name: '', side: 'a' },
+      arguments: { slug: 'cake-vs-pie', name: '', lean: 'definitely_a' },
     });
     expect(result.isError).toBe(true);
     await client.close();
