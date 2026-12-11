@@ -411,23 +411,32 @@ describe('reasons', () => {
     return ReasonSchema.array().parse(res.body);
   }
 
-  it('lists reasons for everyone, newest first, without who gave them', async () => {
+  it('lists reasons for everyone, newest first, with who gave them', async () => {
     const adder = await asNewUser();
     const thing = await addThing(adder, await startDebate(adder), unique('Pie'), 'definitely_b');
     const first = unique('Pastry on top');
     const second = unique('Custard, so pudding');
 
-    const voted = await voteWithReason(await asNewUser(), thing.id, 'mostly_b', `  ${first} `);
+    // This voter has loaded the web app signed in, so the site knows their name (in
+    // development sign-in, their user ID). The other never has.
+    const named = uniqueUserId();
+    const signIn = await request(app).post('/auth/dev-session').send({ userId: named }).expect(200);
+    await request(app)
+      .get('/auth/session')
+      .set('Cookie', String(signIn.headers['set-cookie']).split(';')[0] ?? '')
+      .expect(200);
+
+    const voted = await voteWithReason(await bearer(named), thing.id, 'mostly_b', `  ${first} `);
     await voteWithReason(await asNewUser(), thing.id, 'undecided', second);
 
     expect(voted).toMatchObject({ myReason: first, reasonCount: 1 });
     // Read signed out: reasons are public.
     const reasons = await listReasons(thing.id);
-    expect(reasons.map(({ lean, reason }) => ({ lean, reason }))).toEqual([
-      { lean: 'undecided', reason: second },
-      { lean: 'mostly_b', reason: first },
+    expect(reasons.map(({ lean, reason, author }) => ({ lean, reason, author }))).toEqual([
+      { lean: 'undecided', reason: second, author: null },
+      { lean: 'mostly_b', reason: first, author: named },
     ]);
-    expect(Object.keys(reasons[0] ?? {}).sort()).toEqual(['lean', 'reason', 'updatedAt']);
+    expect(Object.keys(reasons[0] ?? {}).sort()).toEqual(['author', 'lean', 'reason', 'updatedAt']);
   });
 
   it('gives a reason when adding a thing', async () => {

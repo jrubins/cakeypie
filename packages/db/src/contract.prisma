@@ -75,12 +75,22 @@ model Vote {
   // `sure` for definitely), or can't decide (no side).
   side      Side?
   sure      Boolean            @default(true)
-  // Why they voted that way, in their own words (optional). Everyone sees reasons, but never
-  // whose they are.
+  // Why they voted that way, in their own words (optional). Everyone sees reasons, with the
+  // name of whoever gave them (from Profile), if known.
   reason    String?
   createdAt DateTime           @default(now()) @onCreate(now())
   updatedAt temporal.UpdatedAt
 
   @@unique([thingId, userId])
   @@index([thingId, updatedAt])
+}
+
+// The name shown with what a user says (their reasons), keyed by their user ID (WorkOS
+// `sub`). Saved each time the web app loads their session: their full name, or their email
+// without one. Votes don't link to it, since many voters have never signed in on the web.
+model Profile {
+  id        String             @id
+  name      String
+  createdAt DateTime           @default(now()) @onCreate(now())
+  updatedAt temporal.UpdatedAt
 }

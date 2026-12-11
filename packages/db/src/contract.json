@@ -12,6 +12,10 @@
       "model": "Item",
       "namespace": "public"
     },
+    "Profile": {
+      "model": "Profile",
+      "namespace": "public"
+    },
     "Thing": {
       "model": "Thing",
       "namespace": "public"
@@ -208,6 +212,63 @@
               },
               "namespaceId": "public",
               "table": "Item"
+            }
+          },
+          "Profile": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "name": {
+                  "column": "name"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "Profile"
             }
           },
           "Thing": {
@@ -615,6 +676,48 @@
               },
               "uniques": []
             },
+            "Profile": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "name": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "Thing": {
               "columns": {
                 "createdAt": {
@@ -876,10 +979,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "bcea4c5a081b81e3da5144996a4ea4f50f84b04b5ea503f14dc00af39bcdd8ac"
+    "storageHash": "a107680fd384e9b1445da0f0feff82193dcf1b05c97f818d9cf7790580eba5f6"
   },
   "execution": {
-    "executionHash": "ed42a15ae850689fd975000a49f9b9dadeafb38c79238217a3ffa1f51dbec7a2",
+    "executionHash": "d3bf09a511a43bd0dcc3164ee0c929cedf25931cd7a49ea50916504894f79f3f",
     "mutations": {
       "defaults": [
         {
@@ -948,6 +1051,41 @@
           },
           "ref": {
             "entry": "Item",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "Profile",
+            "field": "createdAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "Profile",
             "field": "updatedAt",
             "namespace": "public"
           }

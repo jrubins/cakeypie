@@ -103,8 +103,8 @@ const voteReason = z
   .trim()
   .max(MAX_REASON_LENGTH, `Keep it under ${MAX_REASON_LENGTH} characters`)
   .describe(
-    'Optional: why, in a sentence or two. Shown to everyone with the vote, never with who ' +
-      'gave it. Leave it out (or empty) for no reason.',
+    'Optional: why, in a sentence or two. Shown to everyone with the vote and the name of ' +
+      'whoever gave it. Leave it out (or empty) for no reason.',
   );
 
 const webUrl = (protocol: RegExp, message: string) =>
@@ -166,10 +166,12 @@ export const ThingIdParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
 
-/** One voter's reason, without who gave it. */
+/** One voter's reason, with who gave it. */
 export const ReasonSchema = z.object({
   lean: LeanSchema,
   reason: z.string(),
+  /** Who gave it (their name, or email without one); null if the site doesn't know. */
+  author: z.string().nullable(),
   /** When it was last given or changed. */
   updatedAt: z.iso.datetime(),
 });
