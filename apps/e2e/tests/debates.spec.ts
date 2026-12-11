@@ -70,15 +70,15 @@ test.describe('vote tab', () => {
     await expect(card.getByRole('img', { name: /% / })).toHaveCount(0);
     await capture('vote');
 
-    // The handle waits in the middle; one step left is "Mostly" the first side, which waits
-    // to be locked in before the results show.
+    // The handle waits in the middle; one step left is "Mostly" the first side, which locks
+    // in as the vote after a moment, and only then do the results show.
     await card.getByRole('slider').focus();
     await page.keyboard.press('ArrowLeft');
-    const lockIn = card.getByRole('button', { name: `Lock in: Mostly ${debate.sideA}` });
-    await expect(lockIn).toBeVisible();
+    await expect(
+      card.getByText(`Locking in Mostly ${debate.sideA}… slide to change`),
+    ).toBeVisible();
     await expect(card.getByRole('img', { name: /% / })).toHaveCount(0);
     await capture('vote-lock-in');
-    await lockIn.click();
     await expect(card).toContainText(`You said Mostly ${debate.sideA}. So does 1 other.`);
     await expect(card.getByRole('img', { name: `100% ${debate.sideA}, 0% Pie` })).toBeVisible();
     await expect(page.getByText('2 of 3 voted on')).toBeVisible();
@@ -100,7 +100,6 @@ test.describe('vote tab', () => {
     // Tapping the waiting handle picks "Can't decide".
     const olderCard = page.getByRole('article', { name: older.name });
     await olderCard.getByRole('slider').click();
-    await olderCard.getByRole('button', { name: "Lock in: Can't decide" }).click();
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByText('You’ve voted on everything.')).toBeVisible();
     await capture('vote-done');
@@ -183,7 +182,6 @@ test.describe('vote tab', () => {
     await card.getByRole('slider').focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
-    await card.getByRole('button', { name: 'Lock in: Definitely Sandwich' }).click();
     await expect(
       card.getByRole('img', { name: `0% ${debate.sideA}, 100% Sandwich` }),
     ).toBeVisible();
@@ -313,4 +311,10 @@ test('stats page sums up the votes', async ({ page, api, playwright, capture }) 
     'Jaffa Cake. Only 33% of the others agree.',
   );
   await capture('debate-stats');
+
+  // Arrowing to a thing in the chart shows its split, its votes and this user's own vote.
+  await page.getByRole('img', { name: /Share of votes for/ }).focus();
+  await page.keyboard.press('Home');
+  await expect(page.getByRole('status').filter({ hasText: 'Cheesecake' })).toBeAttached();
+  await capture('debate-stats-tooltip');
 });

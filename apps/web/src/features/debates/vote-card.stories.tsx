@@ -24,7 +24,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Before voting, everyone's votes stay hidden; the slider picks and "Lock in" votes. */
+/** Before voting, everyone's votes stay hidden; a pick locks in as a vote after a moment. */
 export const NotVoted: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
@@ -34,15 +34,31 @@ export const NotVoted: Story = {
     await expect(slider).toHaveAttribute('aria-valuetext', 'Not voted yet');
     // Tapping the waiting handle in the middle picks "Can't decide"; nothing is sent yet.
     await userEvent.click(slider);
-    await canvas.findByRole('button', { name: "Lock in: Can't decide" });
+    await expect(await canvas.findByText(/Locking in/)).toHaveTextContent(
+      "Locking in Can't decide… slide to change",
+    );
     await expect(args.onVote).not.toHaveBeenCalled();
-    await expect(canvas.queryByRole('img', { name: /% Cake/ })).toBeNull();
 
-    // Changing their mind changes the pick; locking in votes.
+    // Changing their mind restarts the countdown on the new pick, which then becomes the vote.
     // (Keys move the handle one step, as here.)
     await fireEvent.change(slider, { target: { value: '1' } });
-    await userEvent.click(await canvas.findByRole('button', { name: 'Lock in: Mostly Cake' }));
-    await expect(args.onVote).toHaveBeenCalledWith('mostly_a');
+    await expect(await canvas.findByText(/Mostly Cake/)).toBeVisible();
+    await waitFor(() => expect(args.onVote).toHaveBeenCalledWith('mostly_a'), { timeout: 4000 });
+    await expect(args.onVote).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** Holding the slider pauses the countdown, so nothing is sent while the user is deciding. */
+export const Holding: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const slider = canvas.getByRole('slider');
+    await userEvent.click(slider);
+    await canvas.findByText(/Locking in/);
+    await fireEvent.pointerDown(slider);
+    await expect(canvas.getByText('Let go to pick.')).toBeVisible();
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await expect(args.onVote).not.toHaveBeenCalled();
   },
 };
 

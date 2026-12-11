@@ -25,6 +25,9 @@ export function DebateStatsPage() {
   const { user } = useSession();
   const unvoted = things.filter((thing) => thing.myLean === null).length;
   const { sideA, sideB } = debate;
+  const myLeans = new Map(
+    things.flatMap((thing) => (thing.myLean ? [[thing.id, thing.myLean] as const] : [])),
+  );
 
   return (
     <div className="space-y-6">
@@ -68,7 +71,7 @@ export function DebateStatsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <MostVotedChart sideA={sideA} sideB={sideB} tallies={stats.mostVoted} />
+          <MostVotedChart sideA={sideA} sideB={sideB} tallies={stats.mostVoted} myLeans={myLeans} />
         </CardContent>
       </Card>
     </div>

@@ -13,7 +13,14 @@ interface LeanSliderProps {
   leanVotes: Record<Lean, number>;
   /** Called once the user lets go of the slider (or stops pressing keys) on a step. */
   onChange: (lean: Lean) => void;
+  /** Told when the user takes hold of the slider (true) and lets go again (false). */
+  onHold?: (holding: boolean) => void;
+  /** Draws a ring round the handle that fills over this many milliseconds. */
+  countdownMs?: number | null;
 }
+
+/** The countdown ring's circumference: 2π × its 18px radius. */
+const RING = 113.1;
 
 const MIDDLE = 2;
 /** How long keyboard changes settle before they're saved, so arrowing across saves once. */
@@ -39,6 +46,8 @@ export function LeanSlider({
   lean,
   leanVotes,
   onChange,
+  onHold,
+  countdownMs = null,
 }: LeanSliderProps) {
   const voted = lean === null ? null : LEANS.indexOf(lean);
   // Where the handle is while the user moves it, until their vote comes back.
@@ -56,6 +65,7 @@ export function LeanSlider({
   /** Votes for a step, unless it's the vote already cast. */
   const commit = (step: number) => {
     clearTimeout(timer.current);
+    onHold?.(false);
     if (step !== voted) onChange(LEANS[step] ?? 'undecided');
   };
 
@@ -92,6 +102,32 @@ export function LeanSlider({
             average
           </span>
         )}
+        {countdownMs === null ? null : (
+          <svg
+            key={`${position} ${countdownMs}`}
+            aria-hidden
+            viewBox="0 0 40 40"
+            className="pointer-events-none absolute top-[10px] size-10 -translate-x-1/2 -rotate-90"
+            style={{ left: across(position) }}
+          >
+            <circle
+              cx="20"
+              cy="20"
+              r="18"
+              fill="none"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={RING}
+              className={cn(
+                'motion-safe:animate-countdown',
+                position < MIDDLE && 'stroke-side-a',
+                position === MIDDLE && 'stroke-muted-foreground',
+                position > MIDDLE && 'stroke-side-b',
+              )}
+              style={{ animationDuration: `${countdownMs}ms` }}
+            />
+          </svg>
+        )}
         <input
           type="range"
           min={0}
@@ -100,6 +136,7 @@ export function LeanSlider({
           value={position}
           onPointerDown={() => {
             dragging.current = true;
+            onHold?.(true);
           }}
           // Letting go votes, even without moving: tapping the waiting handle is a vote too.
           onPointerUp={(event) => {
@@ -111,6 +148,7 @@ export function LeanSlider({
             setDraft(step);
             // Keys move one step at a time: vote once they settle.
             if (!dragging.current) {
+              onHold?.(true);
               clearTimeout(timer.current);
               timer.current = setTimeout(() => commit(step), SETTLE_MS);
             }

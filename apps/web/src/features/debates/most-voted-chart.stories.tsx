@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { MostVotedChart } from './most-voted-chart';
 
 const meta = {
@@ -29,6 +29,25 @@ export const WithData: Story = {
         name: 'Share of votes for Cake and Pie, for the most-voted things',
       }),
     ).toBeInTheDocument();
+  },
+};
+
+/** Arrowing to a thing shows its split, its votes and the user's own vote. */
+export const Tooltip: Story = {
+  args: { myLeans: new Map([[1, 'mostly_a' as const]]) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const chart = canvas.getByRole('img', {
+      name: 'Share of votes for Cake and Pie, for the most-voted things',
+    });
+    chart.focus();
+    await userEvent.keyboard('{Home}');
+    // The body is presentation (inert): the tooltip's own label is what's announced.
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.ts-chart-tooltip__body')).toHaveTextContent(
+        /^Jaffa Cake.*78 votes · you said Mostly Cake$/,
+      ),
+    );
   },
 };
 
