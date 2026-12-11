@@ -368,8 +368,15 @@
                   "kind": "scalar"
                 }
               },
+              "reason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "side": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -379,6 +386,13 @@
                   "entityName": "Side",
                   "namespaceId": "public",
                   "plane": "domain"
+                }
+              },
+              "sure": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
                 }
               },
               "thingId": {
@@ -432,8 +446,14 @@
                 "id": {
                   "column": "id"
                 },
+                "reason": {
+                  "column": "reason"
+                },
                 "side": {
                   "column": "side"
+                },
+                "sure": {
+                  "column": "sure"
                 },
                 "thingId": {
                   "column": "thingId"
@@ -742,16 +762,30 @@
                   },
                   "nullable": false
                 },
+                "reason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "side": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
-                  "nullable": false,
+                  "nullable": true,
                   "valueSet": {
                     "entityKind": "valueSet",
                     "entityName": "Side",
                     "namespaceId": "public",
                     "plane": "storage"
                   }
+                },
+                "sure": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nullable": false
                 },
                 "thingId": {
                   "codecId": "pg/int4@1",
@@ -802,6 +836,15 @@
                   "name": "Vote_thingId_idx_ef429fb4",
                   "prefix": "Vote_thingId_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    "thingId",
+                    "updatedAt"
+                  ],
+                  "name": "Vote_thingId_updatedAt_idx_8b80caa3",
+                  "prefix": "Vote_thingId_updatedAt_idx",
+                  "unique": false
                 }
               ],
               "primaryKey": {
@@ -833,7 +876,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "bb63d74cae4c817a56d7cb26e4a30354f2c639620e72754af61a3d7e81ad951f"
+    "storageHash": "bcea4c5a081b81e3da5144996a4ea4f50f84b04b5ea503f14dc00af39bcdd8ac"
   },
   "execution": {
     "executionHash": "ed42a15ae850689fd975000a49f9b9dadeafb38c79238217a3ffa1f51dbec7a2",

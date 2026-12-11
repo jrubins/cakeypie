@@ -1,10 +1,11 @@
 import {
   ApiErrorSchema,
   DebateSchema,
+  ReasonSchema,
   StatsSchema,
   ThingSchema,
   type Debate,
-  type Side,
+  type Lean,
   type Thing,
 } from '@app/shared';
 import request from 'supertest';
@@ -36,20 +37,20 @@ async function startDebate(auth: string, sideA = side('Cake'), sideB = 'Pie'): P
   return DebateSchema.parse(res.body);
 }
 
-async function addThing(auth: string, debate: Debate, name: string, side: Side): Promise<Thing> {
+async function addThing(auth: string, debate: Debate, name: string, lean: Lean): Promise<Thing> {
   const res = await request(app)
     .post(`/debates/${debate.slug}/things`)
     .set('Authorization', auth)
-    .send({ name, side })
+    .send({ name, lean })
     .expect(201);
   return ThingSchema.parse(res.body);
 }
 
-async function vote(auth: string, id: number, side: Side): Promise<Thing> {
+async function vote(auth: string, id: number, lean: Lean): Promise<Thing> {
   const res = await request(app)
     .put(`/things/${id}/vote`)
     .set('Authorization', auth)
-    .send({ side })
+    .send({ lean })
     .expect(200);
   return ThingSchema.parse(res.body);
 }
@@ -126,9 +127,9 @@ describe('debates API', () => {
   it('counts things and votes per debate', async () => {
     const auth = await asNewUser();
     const debate = await startDebate(auth);
-    const thing = await addThing(auth, debate, unique('Cheesecake'), 'a');
-    await vote(await asNewUser(), thing.id, 'b');
-    await addThing(auth, debate, unique('Quiche'), 'b');
+    const thing = await addThing(auth, debate, unique('Cheesecake'), 'definitely_a');
+    await vote(await asNewUser(), thing.id, 'definitely_b');
+    await addThing(auth, debate, unique('Quiche'), 'definitely_b');
 
     const res = await request(app).get(`/debates/${debate.slug}`).set('Authorization', auth);
 
@@ -157,7 +158,7 @@ describe('debates API', () => {
   it('lets anyone read, without a vote of their own', async () => {
     const auth = await asNewUser();
     const debate = await startDebate(auth);
-    const thing = await addThing(auth, debate, unique('Trifle'), 'a');
+    const thing = await addThing(auth, debate, unique('Trifle'), 'definitely_a');
 
     const debates = await request(app).get('/debates').expect(200);
     expect(
@@ -170,6 +171,7 @@ describe('debates API', () => {
     expect(ThingSchema.array().parse(things.body)).toContainEqual({
       ...thing,
       myVote: null,
+      myLean: null,
     });
     const one = await request(app).get(`/things/${thing.id}`).expect(200);
     expect(ThingSchema.parse(one.body).myVote).toBeNull();
@@ -179,7 +181,7 @@ describe('debates API', () => {
   it('requires sign-in to change anything', async () => {
     const auth = await asNewUser();
     const debate = await startDebate(auth);
-    const thing = await addThing(auth, debate, unique('Trifle'), 'a');
+    const thing = await addThing(auth, debate, unique('Trifle'), 'definitely_a');
 
     await request(app)
       .post('/debates')
@@ -187,9 +189,9 @@ describe('debates API', () => {
       .expect(401);
     await request(app)
       .post(`/debates/${debate.slug}/things`)
-      .send({ name: unique('Tart'), side: 'b' })
+      .send({ name: unique('Tart'), lean: 'definitely_b' })
       .expect(401);
-    await request(app).put(`/things/${thing.id}/vote`).send({ side: 'b' }).expect(401);
+    await request(app).put(`/things/${thing.id}/vote`).send({ lean: 'definitely_b' }).expect(401);
     await request(app).delete(`/things/${thing.id}/vote`).expect(401);
   });
 });
@@ -200,7 +202,7 @@ describe('things API', () => {
     const debate = await startDebate(auth);
     const name = unique('Cheesecake');
 
-    const thing = await addThing(auth, debate, `  ${name} `, 'a');
+    const thing = await addThing(auth, debate, `  ${name} `, 'definitely_a');
 
     expect(thing).toMatchObject({ debateId: debate.id, name, aVotes: 1, bVotes: 0, myVote: 'a' });
     expect(await listThings(auth, debate)).toContainEqual(thing);
@@ -210,7 +212,7 @@ describe('things API', () => {
     const auth = await asNewUser();
     const debate = await startDebate(auth);
     const other = await startDebate(auth);
-    const thing = await addThing(auth, debate, unique('Tart'), 'a');
+    const thing = await addThing(auth, debate, unique('Tart'), 'definitely_a');
 
     expect((await listThings(auth, other)).map((t) => t.id)).not.toContain(thing.id);
   });
@@ -218,7 +220,7 @@ describe('things API', () => {
   it('shows things to everyone, with their own vote only', async () => {
     const adder = await asNewUser();
     const debate = await startDebate(adder);
-    const thing = await addThing(adder, debate, unique('Quiche'), 'b');
+    const thing = await addThing(adder, debate, unique('Quiche'), 'definitely_b');
 
     const seen = (await listThings(await asNewUser(), debate)).find((t) => t.id === thing.id);
 
@@ -229,9 +231,14 @@ describe('things API', () => {
     const auth = await asNewUser();
     const debate = await startDebate(auth);
     const name = unique('Jaffa Cake');
-    const thing = await addThing(auth, debate, name, 'a');
+    const thing = await addThing(auth, debate, name, 'definitely_a');
 
-    const again = await addThing(await asNewUser(), debate, `  ${name.toUpperCase()}`, 'b');
+    const again = await addThing(
+      await asNewUser(),
+      debate,
+      `  ${name.toUpperCase()}`,
+      'definitely_b',
+    );
 
     expect(again).toMatchObject({ id: thing.id, name, aVotes: 1, bVotes: 1, myVote: 'b' });
   });
@@ -239,8 +246,8 @@ describe('things API', () => {
   it('lists newest things first', async () => {
     const auth = await asNewUser();
     const debate = await startDebate(auth);
-    const older = await addThing(auth, debate, unique('Older'), 'a');
-    const newer = await addThing(auth, debate, unique('Newer'), 'a');
+    const older = await addThing(auth, debate, unique('Older'), 'definitely_a');
+    const newer = await addThing(auth, debate, unique('Newer'), 'definitely_a');
 
     const ids = (await listThings(auth, debate)).map((t) => t.id);
     expect(ids.indexOf(newer.id)).toBeLessThan(ids.indexOf(older.id));
@@ -250,12 +257,20 @@ describe('things API', () => {
     const adder = await asNewUser();
     const voter = await asNewUser();
     const debate = await startDebate(adder);
-    const thing = await addThing(adder, debate, unique('Moon pie'), 'b');
+    const thing = await addThing(adder, debate, unique('Moon pie'), 'definitely_b');
 
-    expect(await vote(voter, thing.id, 'a')).toMatchObject({ aVotes: 1, bVotes: 1, myVote: 'a' });
+    expect(await vote(voter, thing.id, 'definitely_a')).toMatchObject({
+      aVotes: 1,
+      bVotes: 1,
+      myVote: 'a',
+    });
     // Voting again replaces the vote rather than adding one.
-    expect(await vote(voter, thing.id, 'a')).toMatchObject({ aVotes: 1, bVotes: 1 });
-    expect(await vote(voter, thing.id, 'b')).toMatchObject({ aVotes: 0, bVotes: 2, myVote: 'b' });
+    expect(await vote(voter, thing.id, 'definitely_a')).toMatchObject({ aVotes: 1, bVotes: 1 });
+    expect(await vote(voter, thing.id, 'definitely_b')).toMatchObject({
+      aVotes: 0,
+      bVotes: 2,
+      myVote: 'b',
+    });
 
     const res = await request(app)
       .delete(`/things/${thing.id}/vote`)
@@ -266,7 +281,7 @@ describe('things API', () => {
 
   it('gets one thing', async () => {
     const auth = await asNewUser();
-    const thing = await addThing(auth, await startDebate(auth), unique('Pop-Tart'), 'b');
+    const thing = await addThing(auth, await startDebate(auth), unique('Pop-Tart'), 'definitely_b');
 
     const res = await request(app).get(`/things/${thing.id}`).set('Authorization', auth);
 
@@ -278,7 +293,7 @@ describe('things API', () => {
     const res = await request(app)
       .put('/things/2147483647/vote')
       .set('Authorization', auth)
-      .send({ side: 'a' })
+      .send({ lean: 'definitely_a' })
       .expect(404);
     expect(ApiErrorSchema.parse(res.body).error.code).toBe('not_found');
     await request(app).get('/things/2147483647').set('Authorization', auth).expect(404);
@@ -287,11 +302,11 @@ describe('things API', () => {
   it('rejects an invalid thing or vote', async () => {
     const auth = await asNewUser();
     const debate = await startDebate(auth);
-    const thing = await addThing(auth, debate, unique('Tart'), 'a');
+    const thing = await addThing(auth, debate, unique('Tart'), 'definitely_a');
 
     for (const body of [
-      { name: '', side: 'a' },
-      { name: unique('Pasty'), side: 'c' },
+      { name: '', lean: 'definitely_a' },
+      { name: unique('Pasty'), lean: 'c' },
     ]) {
       const res = await request(app)
         .post(`/debates/${debate.slug}/things`)
@@ -303,7 +318,7 @@ describe('things API', () => {
     await request(app)
       .put(`/things/${thing.id}/vote`)
       .set('Authorization', auth)
-      .send({ side: 'cake' })
+      .send({ lean: 'cake' })
       .expect(400);
   });
 });
@@ -312,17 +327,19 @@ describe('stats API', () => {
   it("sums up everyone's votes in one debate", async () => {
     const auth = await asNewUser();
     const debate = await startDebate(auth);
-    const cheesecake = await addThing(auth, debate, unique('Cheesecake'), 'a');
-    const quiche = await addThing(auth, debate, unique('Quiche'), 'b');
-    const jaffa = await addThing(auth, debate, unique('Jaffa'), 'a');
-    for (const jaffaSide of ['b', 'b', 'a'] as const) {
+    const cheesecake = await addThing(auth, debate, unique('Cheesecake'), 'definitely_a');
+    const quiche = await addThing(auth, debate, unique('Quiche'), 'definitely_b');
+    const jaffa = await addThing(auth, debate, unique('Jaffa'), 'definitely_a');
+    // "Mostly" counts for its side like "definitely"; "undecided" for neither.
+    for (const jaffaLean of ['mostly_b', 'definitely_b', 'mostly_a'] as const) {
       const voter = await asNewUser();
-      await vote(voter, cheesecake.id, 'a');
-      await vote(voter, quiche.id, 'b');
-      await vote(voter, jaffa.id, jaffaSide);
+      await vote(voter, cheesecake.id, 'definitely_a');
+      await vote(voter, quiche.id, 'definitely_b');
+      await vote(voter, jaffa.id, jaffaLean);
     }
+    await vote(await asNewUser(), quiche.id, 'undecided');
     // Another debate's votes don't count.
-    await addThing(auth, await startDebate(auth), unique('Elsewhere'), 'a');
+    await addThing(auth, await startDebate(auth), unique('Elsewhere'), 'definitely_a');
 
     const result = await stats(auth, debate);
 
@@ -333,12 +350,127 @@ describe('stats API', () => {
       bVotes,
     });
     expect(result).toEqual({
-      totals: { things: 3, votes: 12, aVotes: 6, bVotes: 6 },
+      totals: { things: 3, votes: 13, aVotes: 6, bVotes: 6 },
+      // Ranked by votes for a side: the undecided vote on quiche doesn't lift it.
       mostVoted: [tally(cheesecake, 4, 0), tally(quiche, 0, 4), tally(jaffa, 2, 2)],
       mostA: tally(cheesecake, 4, 0),
       mostB: tally(quiche, 0, 4),
       mostDivisive: tally(jaffa, 2, 2),
     });
+  });
+});
+
+describe('slider votes', () => {
+  it('counts the votes at each step, and each voter sees their own', async () => {
+    const auth = await asNewUser();
+    const debate = await startDebate(auth);
+    const thing = await addThing(auth, debate, unique('Pavlova'), 'definitely_a');
+
+    const seen: Record<string, Thing> = {};
+    for (const lean of ['mostly_a', 'undecided', 'mostly_b', 'definitely_b'] as const) {
+      seen[lean] = await vote(await asNewUser(), thing.id, lean);
+    }
+
+    expect(seen.mostly_b).toMatchObject({ myLean: 'mostly_b', myVote: 'b' });
+    expect(seen.undecided).toMatchObject({ myLean: 'undecided', myVote: null });
+    expect(seen.definitely_b).toMatchObject({
+      aVotes: 2,
+      bVotes: 2,
+      leanVotes: { definitely_a: 1, mostly_a: 1, undecided: 1, mostly_b: 1, definitely_b: 1 },
+    });
+    expect((await listThings(auth, debate)).find((t) => t.id === thing.id)).toMatchObject({
+      myLean: 'definitely_a',
+      myVote: 'a',
+    });
+  });
+
+  it('moves a vote along the slider without adding one', async () => {
+    const auth = await asNewUser();
+    const thing = await addThing(auth, await startDebate(auth), unique('Flan'), 'mostly_a');
+
+    expect(await vote(auth, thing.id, 'undecided')).toMatchObject({
+      aVotes: 0,
+      bVotes: 0,
+      leanVotes: { mostly_a: 0, undecided: 1 },
+    });
+  });
+});
+
+describe('reasons', () => {
+  async function voteWithReason(auth: string, id: number, lean: Lean, reason: string) {
+    const res = await request(app)
+      .put(`/things/${id}/vote`)
+      .set('Authorization', auth)
+      .send({ lean, reason })
+      .expect(200);
+    return ThingSchema.parse(res.body);
+  }
+
+  async function listReasons(id: number) {
+    const res = await request(app).get(`/things/${id}/reasons`).expect(200);
+    return ReasonSchema.array().parse(res.body);
+  }
+
+  it('lists reasons for everyone, newest first, without who gave them', async () => {
+    const adder = await asNewUser();
+    const thing = await addThing(adder, await startDebate(adder), unique('Pie'), 'definitely_b');
+    const first = unique('Pastry on top');
+    const second = unique('Custard, so pudding');
+
+    const voted = await voteWithReason(await asNewUser(), thing.id, 'mostly_b', `  ${first} `);
+    await voteWithReason(await asNewUser(), thing.id, 'undecided', second);
+
+    expect(voted).toMatchObject({ myReason: first, reasonCount: 1 });
+    // Read signed out: reasons are public.
+    const reasons = await listReasons(thing.id);
+    expect(reasons.map(({ lean, reason }) => ({ lean, reason }))).toEqual([
+      { lean: 'undecided', reason: second },
+      { lean: 'mostly_b', reason: first },
+    ]);
+    expect(Object.keys(reasons[0] ?? {}).sort()).toEqual(['lean', 'reason', 'updatedAt']);
+  });
+
+  it('gives a reason when adding a thing', async () => {
+    const auth = await asNewUser();
+    const debate = await startDebate(auth);
+    const reason = unique('Layers');
+
+    const res = await request(app)
+      .post(`/debates/${debate.slug}/things`)
+      .set('Authorization', auth)
+      .send({ name: unique('Trifle'), lean: 'mostly_a', reason })
+      .expect(201);
+
+    expect(ThingSchema.parse(res.body)).toMatchObject({ myReason: reason, reasonCount: 1 });
+  });
+
+  it('replaces the reason with each vote: none, or empty, clears it', async () => {
+    const auth = await asNewUser();
+    const thing = await addThing(auth, await startDebate(auth), unique('Tart'), 'definitely_a');
+    await voteWithReason(auth, thing.id, 'definitely_a', unique('Crumbly'));
+
+    expect(await vote(auth, thing.id, 'definitely_b')).toMatchObject({
+      myReason: null,
+      reasonCount: 0,
+    });
+    await voteWithReason(auth, thing.id, 'definitely_b', unique('Fruit'));
+    expect(await voteWithReason(auth, thing.id, 'definitely_b', '   ')).toMatchObject({
+      myReason: null,
+      reasonCount: 0,
+    });
+    expect(await listReasons(thing.id)).toEqual([]);
+  });
+
+  it('rejects a reason that is too long, and 404s for a missing thing', async () => {
+    const auth = await asNewUser();
+    const thing = await addThing(auth, await startDebate(auth), unique('Tart'), 'definitely_a');
+
+    await request(app)
+      .put(`/things/${thing.id}/vote`)
+      .set('Authorization', auth)
+      .send({ lean: 'mostly_a', reason: 'x'.repeat(281) })
+      .expect(400);
+    await request(app).get('/things/2147483647/reasons').expect(404);
   });
 });
 
@@ -380,7 +512,7 @@ describe('thing pictures', () => {
 
     const res = await addWithImage(auth, debate, {
       name,
-      side: 'a',
+      lean: 'definitely_a',
       imageUrl: TEST_IMAGE_URL,
       sourceUrl,
     }).expect(201);
@@ -399,14 +531,18 @@ describe('thing pictures', () => {
 
     // Anyone reading the debate sees the picture.
     const things = await request(app).get(`/debates/${debate.slug}/things`).expect(200);
-    expect(ThingSchema.array().parse(things.body)).toContainEqual({ ...thing, myVote: null });
+    expect(ThingSchema.array().parse(things.body)).toContainEqual({
+      ...thing,
+      myVote: null,
+      myLean: null,
+    });
   });
 
   it("refuses a picture for a name that's taken, leaving that thing as it was", async () => {
     const auth = await asNewUser();
     const debate = await startDebate(auth);
     const name = unique('Trifle');
-    const existing = await addThing(auth, debate, name, 'b');
+    const existing = await addThing(auth, debate, name, 'definitely_b');
 
     const res = await addWithImage(auth, debate, {
       name: `  ${name.toUpperCase()} `,
@@ -427,7 +563,9 @@ describe('thing pictures', () => {
       'https://169.254.169.254/latest/meta-data',
     ]) {
       const name = unique('Trifle');
-      const res = await addWithImage(auth, debate, { name, side: 'a', imageUrl }).expect(422);
+      const res = await addWithImage(auth, debate, { name, lean: 'definitely_a', imageUrl }).expect(
+        422,
+      );
       expect(ApiErrorSchema.parse(res.body).error.code).toBe('image_unavailable');
       expect((await listThings(auth, debate)).map((t) => t.name)).not.toContain(name);
     }
@@ -455,10 +593,10 @@ describe('removing things', () => {
     const res = await request(app)
       .post(`/debates/${debate.slug}/things`)
       .set('Authorization', auth)
-      .send({ name: unique('Trifle'), side: 'a', imageUrl: TEST_IMAGE_URL })
+      .send({ name: unique('Trifle'), lean: 'definitely_a', imageUrl: TEST_IMAGE_URL })
       .expect(201);
     const thing = ThingSchema.parse(res.body);
-    await vote(other, thing.id, 'b');
+    await vote(other, thing.id, 'definitely_b');
     const imagePath = new URL(thing.imageUrl ?? '').pathname.replace('/api', '');
 
     await request(app).delete(`/things/${thing.id}`).set('Authorization', auth).expect(204);
@@ -471,7 +609,7 @@ describe('removing things', () => {
   it('refuses anyone else', async () => {
     const auth = await asNewUser();
     const debate = await startDebate(auth);
-    const thing = await addThing(auth, debate, unique('Trifle'), 'a');
+    const thing = await addThing(auth, debate, unique('Trifle'), 'definitely_a');
 
     const res = await request(app)
       .delete(`/things/${thing.id}`)

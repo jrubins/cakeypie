@@ -101,3 +101,64 @@
     @apply bg-background text-foreground antialiased;
   }
 }
+
+/*
+ * The voting slider (features/debates/lean-slider.tsx): a track shading from the first side
+ * through neutral to the second, and a round handle, dashed while the user hasn't voted.
+ */
+@layer components {
+  .lean-slider {
+    --thumb: 28px;
+    appearance: none;
+    height: var(--thumb);
+    background: transparent;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+  .lean-slider::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, var(--side-a), var(--muted) 50%, var(--side-b));
+  }
+  .lean-slider::-moz-range-track {
+    height: 6px;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, var(--side-a), var(--muted) 50%, var(--side-b));
+  }
+  .lean-slider::-webkit-slider-thumb {
+    appearance: none;
+    margin-top: calc(3px - var(--thumb) / 2);
+    width: var(--thumb);
+    height: var(--thumb);
+    border-radius: 9999px;
+    border: 3px solid var(--foreground);
+    background: var(--background);
+    box-shadow: 0 1px 4px oklch(0 0 0 / 0.2);
+  }
+  .lean-slider::-moz-range-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    box-sizing: border-box;
+    border-radius: 9999px;
+    border: 3px solid var(--foreground);
+    background: var(--background);
+    box-shadow: 0 1px 4px oklch(0 0 0 / 0.2);
+  }
+  .lean-slider[data-voted='false']::-webkit-slider-thumb {
+    border: 2px dashed var(--muted-foreground);
+    box-shadow: none;
+  }
+  .lean-slider[data-voted='false']::-moz-range-thumb {
+    border: 2px dashed var(--muted-foreground);
+    box-shadow: none;
+  }
+  .lean-slider:focus-visible {
+    outline: none;
+  }
+  .lean-slider:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 4px color-mix(in oklch, var(--ring) 50%, transparent);
+  }
+  .lean-slider:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 4px color-mix(in oklch, var(--ring) 50%, transparent);
+  }
+}

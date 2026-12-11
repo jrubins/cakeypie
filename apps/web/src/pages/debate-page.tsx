@@ -1,3 +1,4 @@
+import { leanSide, type Lean, type Thing } from '@app/shared';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { SignInPrompt } from '@/components/sign-in-prompt';
@@ -9,6 +10,7 @@ import {
   useVote,
 } from '@/features/debates/queries';
 import { ThingCard } from '@/features/debates/thing-card';
+import { ThingReasons } from '@/features/debates/thing-reasons';
 import { useSignInFromHere } from '@/lib/return-to';
 import { useSession } from '@/lib/session';
 import { DebateHeader } from './debate-header';
@@ -32,7 +34,9 @@ export function DebatePage() {
         <AddThingForm
           sideA={debate.sideA}
           sideB={debate.sideB}
-          onSubmit={(values) => addThing.mutateAsync(values)}
+          onSubmit={({ name, side }) =>
+            addThing.mutateAsync({ name, lean: side === 'a' ? 'definitely_a' : 'definitely_b' })
+          }
         />
       ) : (
         <SignInPrompt message="Sign in to vote and add things." onSignIn={signIn} />
@@ -52,12 +56,30 @@ export function DebatePage() {
               thing={thing}
               sideA={debate.sideA}
               sideB={debate.sideB}
-              disabled={vote.isPending && vote.variables.thingId === thing.id}
-              onVote={(side) => (user ? vote.mutate({ thingId: thing.id, side }) : signIn())}
+              onVote={(lean) =>
+                user
+                  ? vote.mutate({ thingId: thing.id, lean, reason: keptReason(thing, lean) })
+                  : signIn()
+              }
+              onSaveReason={(reason) =>
+                vote.mutateAsync({ thingId: thing.id, lean: thing.myLean, reason })
+              }
+              renderReasons={() => (
+                <ThingReasons thingId={thing.id} sideA={debate.sideA} sideB={debate.sideB} />
+              )}
             />
           ))}
         </section>
       )}
     </div>
   );
+}
+
+/**
+ * The reason to keep when the user moves their vote: theirs, while it stays on the same side
+ * (it still argues for it), and none once they cross over.
+ */
+function keptReason(thing: Thing, lean: Lean | null): string | undefined {
+  if (!lean || !thing.myLean || !thing.myReason) return undefined;
+  return leanSide(lean) === leanSide(thing.myLean) ? thing.myReason : undefined;
 }

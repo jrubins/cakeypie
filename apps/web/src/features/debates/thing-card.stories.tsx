@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { REASONS, STORY_NOW } from './reason-fixtures';
+import { ReasonList } from './reason-list';
 import { ThingCard } from './thing-card';
 
 const thing = {
@@ -9,7 +11,11 @@ const thing = {
   createdAt: '2026-12-11T12:00:00.000Z',
   aVotes: 26,
   bVotes: 15,
+  leanVotes: { definitely_a: 12, mostly_a: 14, undecided: 4, mostly_b: 6, definitely_b: 9 },
   myVote: null,
+  myLean: null,
+  myReason: null,
+  reasonCount: 0,
   imageUrl: null,
   sourceUrl: null,
 };
@@ -29,43 +35,94 @@ const cakeSlice = `data:image/svg+xml,${encodeURIComponent(
 const meta = {
   title: 'Debates/ThingCard',
   component: ThingCard,
-  args: { thing, sideA: 'Cake', sideB: 'Pie', onVote: fn() },
+  args: {
+    thing,
+    sideA: 'Cake',
+    sideB: 'Pie',
+    onVote: fn(),
+    onSaveReason: fn(() => Promise.resolve()),
+    renderReasons: () => <ReasonList reasons={REASONS} sideA="Cake" sideB="Pie" now={STORY_NOW} />,
+  },
   decorators: [(Story) => <div className="max-w-xl">{Story()}</div>],
 } satisfies Meta<typeof ThingCard>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Before voting: the handle waits in the middle, and tapping the slider votes. */
 export const NotVoted: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Cake 26 votes' }));
-    await expect(args.onVote).toHaveBeenCalledWith('a');
+    const slider = canvas.getByRole('slider', { name: 'Boston cream pie: Cake or Pie?' });
+    await expect(slider).toHaveAttribute('aria-valuetext', 'Not voted yet');
+    await expect(
+      canvas.getByText(
+        (_, element) =>
+          element?.tagName === 'P' &&
+          element.textContent === '45 votes: 63% lean Cake. Where do you stand?',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(slider);
+    await waitFor(() => expect(args.onVote).toHaveBeenCalledWith('undecided'));
   },
 };
 
-/** After voting: the vote's button is pressed, and the card says how many agree. */
-export const VotedWithMajority: Story = {
-  args: { thing: { ...thing, myVote: 'a' } },
+/** Right after voting: the user's step is marked, and the card asks why. */
+export const Voted: Story = {
+  args: { thing: { ...thing, myVote: 'a', myLean: 'mostly_a' } },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(
       canvas.getByText(
         (_, element) =>
-          element?.tagName === 'P' && element.textContent === 'You said Cake. So do 63% of people.',
+          element?.tagName === 'P' &&
+          element.textContent === 'You said Mostly Cake. So do 13 others. Overall, 63% lean Cake.',
       ),
     ).toBeInTheDocument();
-    const cake = canvas.getByRole('button', { name: 'Cake 26 votes' });
-    await expect(cake).toHaveAttribute('aria-pressed', 'true');
-    // Pressing the vote again takes it back.
-    await userEvent.click(cake);
+    await userEvent.click(canvas.getByRole('button', { name: 'Say why you voted that way' }));
+    await userEvent.type(canvas.getByLabelText(/Why\?/), 'The sponge says cake.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save reason' }));
+    await expect(args.onSaveReason).toHaveBeenCalledWith('The sponge says cake.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Take back my vote' }));
     await expect(args.onVote).toHaveBeenCalledWith(null);
   },
 };
 
-export const VotedWithMinority: Story = { args: { thing: { ...thing, myVote: 'b' } } };
+export const VotedUndecided: Story = {
+  args: { thing: { ...thing, myLean: 'undecided' } },
+};
 
-export const NoVotes: Story = { args: { thing: { ...thing, aVotes: 0, bVotes: 0 } } };
+/** With the user's reason given, and everyone's reasons opened. */
+export const WithReasons: Story = {
+  args: {
+    thing: {
+      ...thing,
+      myVote: 'a',
+      myLean: 'mostly_a',
+      myReason: 'The sponge says cake. The custard filling makes me hesitate.',
+      reasonCount: REASONS.length,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Edit your reason' })).toBeVisible();
+    const toggle = canvas.getByRole('button', { name: `${REASONS.length} reasons` });
+    await userEvent.click(toggle);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvas.getByText("It's literally in the name. Respect the name.")).toBeVisible();
+  },
+};
+
+export const NoVotes: Story = {
+  args: {
+    thing: {
+      ...thing,
+      aVotes: 0,
+      bVotes: 0,
+      leanVotes: { definitely_a: 0, mostly_a: 0, undecided: 0, mostly_b: 0, definitely_b: 0 },
+    },
+  },
+};
 
 export const LongNames: Story = {
   args: {
@@ -75,7 +132,7 @@ export const LongNames: Story = {
   },
 };
 
-/** With a picture above the vote buttons, credited to the page it came from. */
+/** With a picture above the slider, credited to the page it came from. */
 export const WithImage: Story = {
   args: {
     thing: {

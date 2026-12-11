@@ -3,10 +3,13 @@ import type { Db } from '@app/db';
 import {
   ORIGINAL_DEBATE,
   debateSlug,
+  leanSide,
   normalizeName,
   type CreateDebate,
   type CreateThing,
   type Debate,
+  type Lean,
+  type Reason,
   type Side,
   type Stats,
   type Thing,
@@ -25,6 +28,8 @@ export interface ThingImages {
 /** How many debates and things the lists return. */
 const DEBATES_LIMIT = 100;
 const THINGS_LIMIT = 200;
+/** How many of a thing's reasons are listed (the newest). */
+const REASONS_LIMIT = 100;
 /** How many of a debate's most-voted things the stats consider for their highlights. */
 const STATS_CANDIDATES = 500;
 
@@ -54,20 +59,50 @@ type ThingRow = {
   createdAt: Date;
   imageUrl: string | null;
   sourceUrl: string | null;
-  votes: { a: number; b: number; mine: { side: Side }[] };
+  votes: {
+    a: number;
+    b: number;
+    definitelyA: number;
+    definitelyB: number;
+    undecided: number;
+    reasons: number;
+    mine: VoteRow[];
+  };
 };
 
-const toThing = (row: ThingRow): Thing => ({
-  id: row.id,
-  debateId: row.debateId,
-  name: row.name,
-  createdAt: row.createdAt.toISOString(),
-  aVotes: row.votes.a,
-  bVotes: row.votes.b,
-  myVote: row.votes.mine[0]?.side ?? null,
-  imageUrl: row.imageUrl,
-  sourceUrl: row.sourceUrl,
-});
+/** How a vote is stored: the side it counts for (none if undecided), and whether it's sure. */
+type VoteRow = { side: Side | null; sure: boolean; reason: string | null };
+
+const toLean = ({ side, sure }: { side: Side | null; sure: boolean }): Lean =>
+  side === null ? 'undecided' : `${sure ? 'definitely' : 'mostly'}_${side}`;
+
+const fromLean = (lean: Lean) => ({ side: leanSide(lean), sure: !lean.startsWith('mostly') });
+
+const toThing = (row: ThingRow): Thing => {
+  const { votes } = row;
+  const mine = votes.mine[0];
+  return {
+    id: row.id,
+    debateId: row.debateId,
+    name: row.name,
+    createdAt: row.createdAt.toISOString(),
+    aVotes: votes.a,
+    bVotes: votes.b,
+    leanVotes: {
+      definitely_a: votes.definitelyA,
+      mostly_a: votes.a - votes.definitelyA,
+      undecided: votes.undecided,
+      mostly_b: votes.b - votes.definitelyB,
+      definitely_b: votes.definitelyB,
+    },
+    myVote: mine?.side ?? null,
+    myLean: mine ? toLean(mine) : null,
+    myReason: mine?.reason ?? null,
+    reasonCount: votes.reasons,
+    imageUrl: row.imageUrl,
+    sourceUrl: row.sourceUrl,
+  };
+};
 
 const nameTaken = (name: string) =>
   new HttpError(
@@ -80,8 +115,8 @@ const nameTaken = (name: string) =>
  * Debates, the things in them, and votes. Debates and things are shared by every user; votes
  * are per user. Methods that touch votes take the acting user's ID: it decides which vote is
  * "mine" (null for an anonymous reader, who has none), and votes are only ever written as
- * that user. Nothing reveals how another
- * individual user voted, only totals.
+ * that user. Nothing reveals how another individual user voted: only totals, and the reasons
+ * voters gave, never with who gave them.
  */
 export function createDebatesService(db: Db, images: ThingImages) {
   const { Debate, Thing, Vote } = db.orm.public;
@@ -98,10 +133,14 @@ export function createDebatesService(db: Db, images: ThingImages) {
       votes.combine({
         a: votes.where({ side: 'a' }).count(),
         b: votes.where({ side: 'b' }).count(),
+        definitelyA: votes.where({ side: 'a', sure: true }).count(),
+        definitelyB: votes.where({ side: 'b', sure: true }).count(),
+        undecided: votes.where((v) => v.side.isNull()).count(),
+        reasons: votes.where((v) => v.reason.isNotNull()).count(),
         // An anonymous reader matches no vote (user IDs are never empty).
         mine: votes
           .where({ userId: userId ?? '' })
-          .select('side')
+          .select('side', 'sure', 'reason')
           .limit(1),
       }),
     );
@@ -138,10 +177,12 @@ export function createDebatesService(db: Db, images: ThingImages) {
     return toThing(row);
   }
 
-  async function vote(userId: string, thingId: number, side: Side): Promise<void> {
+  /** Casts or replaces the user's vote; an empty reason is no reason. */
+  async function vote(userId: string, thingId: number, lean: Lean, reason?: string) {
+    const fields = { ...fromLean(lean), reason: reason || null };
     await Vote.upsert({
-      create: { thingId, userId, side },
-      update: { side },
+      create: { thingId, userId, ...fields },
+      update: fields,
       conflictOn: { thingId, userId },
     });
     Sentry.metrics.count('votes.cast', 1);
@@ -243,7 +284,7 @@ export function createDebatesService(db: Db, images: ThingImages) {
       } else {
         thing = await Thing.upsert({ create: fields, update: {}, conflictOn });
       }
-      if (input.side) await vote(userId, thing.id, input.side);
+      if (input.lean) await vote(userId, thing.id, input.lean, input.reason);
       return getThing(userId, thing.id);
     },
 
@@ -269,13 +310,31 @@ export function createDebatesService(db: Db, images: ThingImages) {
       }
     },
 
-    /** Casts or changes the user's vote. */
-    async vote(userId: string, thingId: number, side: Side): Promise<Thing> {
+    /** Casts or changes the user's vote, replacing any reason they gave before. */
+    async vote(userId: string, thingId: number, lean: Lean, reason?: string): Promise<Thing> {
       if (!(await Thing.where({ id: thingId }).first())) {
         throw notFound(`Thing ${thingId} not found`);
       }
-      await vote(userId, thingId, side);
+      await vote(userId, thingId, lean, reason);
       return getThing(userId, thingId);
+    },
+
+    /** The reasons voters gave for a thing, newest first, without who gave them. */
+    async listReasons(thingId: number): Promise<Reason[]> {
+      if (!(await Thing.where({ id: thingId }).first())) {
+        throw notFound(`Thing ${thingId} not found`);
+      }
+      const rows = await Vote.where({ thingId })
+        .where((v) => v.reason.isNotNull())
+        .select('side', 'sure', 'reason', 'updatedAt')
+        .orderBy([(v) => v.updatedAt.desc(), (v) => v.id.desc()])
+        .limit(REASONS_LIMIT)
+        .all();
+      return rows.flatMap((row) =>
+        row.reason === null
+          ? []
+          : [{ lean: toLean(row), reason: row.reason, updatedAt: row.updatedAt.toISOString() }],
+      );
     },
 
     /** Withdraws the user's vote, if they had one. */
@@ -306,10 +365,14 @@ export function createDebatesService(db: Db, images: ThingImages) {
           .aggregate((a) => ({ count: a.count() })),
       ]);
       const votesFor = (side: Side) => sides.find((group) => group.side === side)?.count ?? 0;
-      const aVotes = votesFor('a');
-      const bVotes = votesFor('b');
       return {
-        totals: { things: things.count, votes: aVotes + bVotes, aVotes, bVotes },
+        totals: {
+          things: things.count,
+          // Undecided votes count here, but for neither side.
+          votes: sides.reduce((sum, group) => sum + group.count, 0),
+          aVotes: votesFor('a'),
+          bVotes: votesFor('b'),
+        },
         ...rankings(tallies),
       };
     },

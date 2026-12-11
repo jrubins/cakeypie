@@ -1,11 +1,12 @@
 import {
   DebateSchema,
   ORIGINAL_DEBATE,
+  ReasonSchema,
   StatsSchema,
   ThingSchema,
   type CreateDebate,
   type CreateThing,
-  type Side,
+  type Lean,
   type Thing,
   debateSlug,
 } from '@app/shared';
@@ -38,6 +39,13 @@ export const thingsQueryOptions = (slug: string) =>
     queryFn: () => apiRequest(`/debates/${encodeURIComponent(slug)}/things`, ThingSchema.array()),
   });
 
+/** The reasons voters gave for one thing. */
+export const reasonsQueryOptions = (thingId: number) =>
+  queryOptions({
+    queryKey: ['things', thingId, 'reasons'],
+    queryFn: () => apiRequest(`/things/${thingId}/reasons`, ReasonSchema.array()),
+  });
+
 export const statsQueryOptions = (slug: string) =>
   queryOptions({
     queryKey: ['debates', slug, 'stats'],
@@ -63,8 +71,10 @@ function afterVote(queryClient: QueryClient, slug: string, thing: Thing) {
       ? things.map((t) => (t.id === thing.id ? thing : t))
       : [thing, ...(things ?? [])],
   );
-  // The debate, its stats and the debates list all show counts this vote changed.
+  // The debate, its stats and the debates list all show counts this vote changed, and the
+  // thing's reasons may have too.
   return Promise.all([
+    queryClient.invalidateQueries({ queryKey: reasonsQueryOptions(thing.id).queryKey }),
     queryClient.invalidateQueries({ queryKey: debatesQueryOptions.queryKey, exact: true }),
     queryClient.invalidateQueries({ queryKey: debateQueryOptions(slug).queryKey, exact: true }),
     queryClient.invalidateQueries({ queryKey: statsQueryOptions(slug).queryKey }),
@@ -83,15 +93,26 @@ export function useAddThing(slug: string) {
   });
 }
 
-/** Casts, changes or (with `side: null`) withdraws the signed-in user's vote. */
+/**
+ * Casts, changes or (with `lean: null`) withdraws the signed-in user's vote. A vote replaces
+ * the user's reason: pass it again to keep it.
+ */
 export function useVote(slug: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ thingId, side }: { thingId: number; side: Side | null }) =>
-      side
+    mutationFn: ({
+      thingId,
+      lean,
+      reason,
+    }: {
+      thingId: number;
+      lean: Lean | null;
+      reason?: string;
+    }) =>
+      lean
         ? apiRequest(`/things/${thingId}/vote`, ThingSchema, {
             method: 'PUT',
-            body: JSON.stringify({ side }),
+            body: JSON.stringify({ lean, reason }),
           })
         : apiRequest(`/things/${thingId}/vote`, ThingSchema, { method: 'DELETE' }),
     onSuccess: (thing) => afterVote(queryClient, slug, thing),
@@ -109,4 +130,18 @@ export async function ensureDebate(queryClient: QueryClient, slug: string) {
     if (error instanceof ApiRequestError && error.status === 404) notFound({ throw: true });
     throw error;
   }
+}
+
+/**
+ * Loads a debate for a route alongside another of its queries (already started). A missing
+ * debate always becomes the not-found page, even when the other query's own 404 comes first.
+ */
+export async function ensureDebateWith(
+  queryClient: QueryClient,
+  slug: string,
+  other: Promise<unknown>,
+) {
+  const [debate, rest] = await Promise.allSettled([ensureDebate(queryClient, slug), other]);
+  if (debate.status === 'rejected') throw debate.reason;
+  if (rest.status === 'rejected') throw rest.reason;
 }
