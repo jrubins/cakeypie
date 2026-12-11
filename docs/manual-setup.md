@@ -18,13 +18,13 @@ This deployment: repository `jrubins/cakeypie`, project name `cakeypie` (so Verc
 
 - [x] **`main` branch** exists. Terraform makes it the
       default branch and protects it.
-- [ ] **WorkOS** account and AuthKit application created ([sign up](https://workos.com)) (see section 3 for its settings).
-- [ ] **Cloudflare R2** (state storage, free tier): [sign up](https://dash.cloudflare.com/sign-up),
+- [x] **WorkOS** account and AuthKit application created ([sign up](https://workos.com)) (see section 3 for its settings).
+- [x] **Cloudflare R2** (state storage, free tier): [sign up](https://dash.cloudflare.com/sign-up),
       then open [R2](https://dash.cloudflare.com/?to=/:account/r2/overview) and enable it (it asks
       for a payment method even on the free tier). Create a bucket named `terraform-state`; one
       bucket can hold every project's state, each under its own key (this one:
       `cakeypie/terraform.tfstate`). Copy your **Account ID** from the R2 overview page.
-- [ ] **Vercel**: [sign up](https://vercel.com/signup) with GitHub, then
+- [x] **Vercel**: [sign up](https://vercel.com/signup) with GitHub, then
       [install the Vercel GitHub app](https://github.com/apps/vercel/installations/new) on
       `jrubins/cakeypie` only. Copy the **Team ID** (`team_...`) from
       [Team Settings → General](https://vercel.com/account) into `vercel_team_id` in
@@ -34,19 +34,19 @@ This deployment: repository `jrubins/cakeypie`, project name `cakeypie` (so Verc
       `https://cakeypie-api.vercel.app`. If the first apply prints a different `api_url` (Vercel
       adds a suffix when the plain name is taken), change it to that. The browser reaches
       the API only through this rewrite, so the session cookie stays first-party.
-- [ ] **Neon**: [sign up](https://console.neon.tech/signup). Terraform creates the project.
+- [x] **Neon**: [sign up](https://console.neon.tech/signup). Terraform creates the project.
       Copy the **Organization ID** (`org-...`) from your organization's **Settings → General**
       into `neon_org_id` in `infra/terraform.tfvars`.
-- [ ] **Sentry**: [sign up](https://sentry.io/signup/), then copy the **Organization Slug** from
+- [x] **Sentry**: [sign up](https://sentry.io/signup/), then copy the **Organization Slug** from
       [Settings → General Settings](https://sentry.io/settings/) into `sentry_organization` in
       `infra/terraform.tfvars`.
-- [ ] **Credentials**: create each one in section 2 and save it as a
+- [x] **Credentials**: create each one in section 2 and save it as a
       [repository secret](https://github.com/jrubins/cakeypie/settings/secrets/actions).
-- [ ] **Repository variables**
+- [x] **Repository variables**
       ([Actions variables](https://github.com/jrubins/cakeypie/settings/variables/actions)):
       `TF_STATE_BUCKET` = `terraform-state`, `CLOUDFLARE_ACCOUNT_ID` = your Cloudflare
       account ID.
-- [ ] **First apply**: [Actions → Infrastructure](https://github.com/jrubins/cakeypie/actions/workflows/infra.yml)
+- [x] **First apply**: [Actions → Infrastructure](https://github.com/jrubins/cakeypie/actions/workflows/infra.yml)
       → **Run workflow** on `main`. It also deploys both Vercel projects.
 - [ ] **WorkOS production settings** (section 3).
 - [ ] **Claude connector**: in [claude.ai Settings → Connectors](https://claude.ai/settings/connectors),
@@ -113,11 +113,11 @@ If Vercel assigned different URLs (the first apply prints `web_url`, `api_url` a
 
 Fill these in after the first apply.
 
-| What                   | URL                            |
-| ---------------------- | ------------------------------ |
-| Web app                |                                |
-| API                    |                                |
-| MCP (Claude connector) |                                |
-| Neon project           |                                |
-| Sentry projects        |                                |
-| Terraform state        | `terraform-state` bucket in R2 |
+| What                   | URL                                                            |
+| ---------------------- | -------------------------------------------------------------- |
+| Web app                | https://cakeypie-web.vercel.app                                |
+| API                    | https://cakeypie-api.vercel.app                                |
+| MCP (Claude connector) | https://cakeypie-api.vercel.app/mcp                            |
+| Neon project           |                                                                |
+| Sentry projects        | `cakeypie-api` and `cakeypie-web` in the `jonbox` organization |
+| Terraform state        | `terraform-state` bucket in R2                                 |
