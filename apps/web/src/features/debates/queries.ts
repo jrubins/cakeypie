@@ -14,6 +14,12 @@ import { queryOptions, useMutation, useQueryClient, type QueryClient } from '@ta
 import { notFound } from '@tanstack/react-router';
 import { ApiRequestError, apiRequest } from '@/lib/api';
 
+/**
+ * How often a debate's pages refresh themselves while open, so other people's votes show up
+ * live. TanStack Query pauses this while the browser tab is in the background.
+ */
+export const LIVE_REFRESH_MS = 5000;
+
 export const debatesQueryOptions = queryOptions({
   queryKey: ['debates'],
   queryFn: () => apiRequest('/debates', DebateSchema.array()),
@@ -64,6 +70,14 @@ export function useStartDebate() {
   });
 }
 
+/**
+ * Stops any refresh of the debate's things in flight before a vote is sent, so a refresh that
+ * started before the vote can't land after it and briefly undo it.
+ */
+function beforeVote(queryClient: QueryClient, slug: string) {
+  return queryClient.cancelQueries({ queryKey: thingsQueryOptions(slug).queryKey, exact: true });
+}
+
 /** Puts the API's copy of a thing into the debate's list, then refreshes the counts. */
 function afterVote(queryClient: QueryClient, slug: string, thing: Thing) {
   queryClient.setQueryData(thingsQueryOptions(slug).queryKey, (things) =>
@@ -89,6 +103,7 @@ export function useAddThing(slug: string) {
         method: 'POST',
         body: JSON.stringify(input),
       }),
+    onMutate: () => beforeVote(queryClient, slug),
     onSuccess: (thing) => afterVote(queryClient, slug, thing),
   });
 }
@@ -115,6 +130,7 @@ export function useVote(slug: string) {
             body: JSON.stringify({ lean, reason }),
           })
         : apiRequest(`/things/${thingId}/vote`, ThingSchema, { method: 'DELETE' }),
+    onMutate: () => beforeVote(queryClient, slug),
     onSuccess: (thing) => afterVote(queryClient, slug, thing),
   });
 }

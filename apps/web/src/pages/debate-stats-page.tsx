@@ -1,18 +1,30 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { getRouteApi } from '@tanstack/react-router';
+import { Link, getRouteApi } from '@tanstack/react-router';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { HighlightCard } from '@/features/debates/highlight-card';
 import { MostVotedChart } from '@/features/debates/most-voted-chart';
-import { debateQueryOptions, statsQueryOptions } from '@/features/debates/queries';
+import {
+  LIVE_REFRESH_MS,
+  debateQueryOptions,
+  statsQueryOptions,
+  thingsQueryOptions,
+} from '@/features/debates/queries';
 import { split } from '@/features/debates/split';
+import { yourTake } from '@/features/debates/your-take';
+import { YourTakeCard } from '@/features/debates/your-take-card';
+import { useSession } from '@/lib/session';
 import { DebateHeader } from './debate-header';
 
 const route = getRouteApi('/d/$slug/stats');
 
 export function DebateStatsPage() {
   const { slug } = route.useParams();
-  const { data: debate } = useSuspenseQuery(debateQueryOptions(slug));
-  const { data: stats } = useSuspenseQuery(statsQueryOptions(slug));
+  const live = { refetchInterval: LIVE_REFRESH_MS };
+  const { data: debate } = useSuspenseQuery({ ...debateQueryOptions(slug), ...live });
+  const { data: stats } = useSuspenseQuery({ ...statsQueryOptions(slug), ...live });
+  const { data: things } = useSuspenseQuery({ ...thingsQueryOptions(slug), ...live });
+  const { user } = useSession();
+  const unvoted = things.filter((thing) => thing.myLean === null).length;
   const { sideA, sideB } = debate;
   const share = split(stats.totals.aVotes, stats.totals.bVotes);
   const tiles = [
@@ -37,6 +49,24 @@ export function DebateStatsPage() {
         <HighlightCard title={`Most ${sideB}`} tone="b" tally={stats.mostB} {...debate} />
         <HighlightCard title="Most divisive" tally={stats.mostDivisive} {...debate} />
       </section>
+      {user ? (
+        <YourTakeCard
+          take={yourTake(things)}
+          sideA={sideA}
+          sideB={sideB}
+          voteLink={
+            unvoted > 0 ? (
+              <Link
+                to="/d/$slug"
+                params={{ slug }}
+                className="font-medium underline underline-offset-4"
+              >
+                {unvoted} {unvoted === 1 ? 'thing' : 'things'} left to vote on
+              </Link>
+            ) : undefined
+          }
+        />
+      ) : null}
       <Card>
         <CardHeader>
           <CardTitle>
