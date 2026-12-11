@@ -110,7 +110,12 @@ describe('web sign-in with WorkOS', () => {
   });
 
   it('rejects an invalid session and clears its cookie', async () => {
-    const res = await request(app).get('/debates').set('Cookie', 'app_session=garbage').expect(401);
+    const res = await request(app).get('/nope').set('Cookie', 'app_session=garbage').expect(401);
+    expect(setCookie(res, 'app_session')).toBe('');
+  });
+
+  it('reads public routes anonymously with an invalid session, and clears its cookie', async () => {
+    const res = await request(app).get('/debates').set('Cookie', 'app_session=garbage').expect(200);
     expect(setCookie(res, 'app_session')).toBe('');
   });
 

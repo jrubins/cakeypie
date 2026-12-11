@@ -88,6 +88,20 @@ describe('debates API', () => {
     expect(DebateSchema.array().parse(list.body)).toContainEqual(debate);
   });
 
+  it('lists the newest debates first', async () => {
+    const auth = await asNewUser();
+    const older = await startDebate(auth);
+    const newer = await startDebate(auth);
+
+    const list = await request(app).get('/debates').set('Authorization', auth).expect(200);
+    const ids = DebateSchema.array()
+      .parse(list.body)
+      .map((d) => d.id);
+    expect(ids).toContain(older.id);
+    expect(ids).toContain(newer.id);
+    expect(ids.indexOf(newer.id)).toBeLessThan(ids.indexOf(older.id));
+  });
+
   it("returns the existing debate rather than duplicating it, in either side's order", async () => {
     const auth = await asNewUser();
     const sideA = side('Soup');
@@ -139,9 +153,43 @@ describe('debates API', () => {
     expect(ApiErrorSchema.parse(res.body).error.code).toBe('not_found');
   });
 
-  it('requires sign-in', async () => {
-    await request(app).get('/debates').expect(401);
-    await request(app).get('/debates/cake-vs-pie/things').expect(401);
+  it('lets anyone read, without a vote of their own', async () => {
+    const auth = await asNewUser();
+    const debate = await startDebate(auth);
+    const thing = await addThing(auth, debate, unique('Trifle'), 'a');
+
+    const debates = await request(app).get('/debates').expect(200);
+    expect(
+      DebateSchema.array()
+        .parse(debates.body)
+        .map((d) => d.id),
+    ).toContain(debate.id);
+    await request(app).get(`/debates/${debate.slug}`).expect(200);
+    const things = await request(app).get(`/debates/${debate.slug}/things`).expect(200);
+    expect(ThingSchema.array().parse(things.body)).toContainEqual({
+      ...thing,
+      myVote: null,
+    });
+    const one = await request(app).get(`/things/${thing.id}`).expect(200);
+    expect(ThingSchema.parse(one.body).myVote).toBeNull();
+    await request(app).get(`/debates/${debate.slug}/stats`).expect(200);
+  });
+
+  it('requires sign-in to change anything', async () => {
+    const auth = await asNewUser();
+    const debate = await startDebate(auth);
+    const thing = await addThing(auth, debate, unique('Trifle'), 'a');
+
+    await request(app)
+      .post('/debates')
+      .send({ sideA: side('Cake'), sideB: 'Pie' })
+      .expect(401);
+    await request(app)
+      .post(`/debates/${debate.slug}/things`)
+      .send({ name: unique('Tart'), side: 'b' })
+      .expect(401);
+    await request(app).put(`/things/${thing.id}/vote`).send({ side: 'b' }).expect(401);
+    await request(app).delete(`/things/${thing.id}/vote`).expect(401);
   });
 });
 

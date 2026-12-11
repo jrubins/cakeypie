@@ -11,6 +11,8 @@ const sessionQuery = queryOptions({
   staleTime: Infinity,
 });
 
+const notSession = (query: { queryKey: readonly unknown[] }) => query.queryKey[0] !== 'session';
+
 /**
  * Provides the session (see lib/session.ts) from the API's GET /auth/session. The API decides
  * how to sign in: WorkOS AuthKit (a full-page redirect to /auth/login, which comes back with
@@ -36,6 +38,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           body: JSON.stringify({ userId }),
         });
         queryClient.setQueryData(sessionQuery.queryKey, next);
+        // Pages read while signed out have no vote of this user's: fetch them again.
+        await queryClient.invalidateQueries({ predicate: notSession });
       },
       signOut: async () => {
         const { redirectUrl } = await apiRequest('/auth/logout', LogoutResponseSchema, {
@@ -46,9 +50,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           window.location.assign(redirectUrl);
           return;
         }
-        // Show the sign-in screen, then drop the previous user's cached data.
+        // Signed out, the app stays open: drop the previous user's cached data (their votes)
+        // and fetch what's on screen again, anonymously.
         queryClient.setQueryData(sessionQuery.queryKey, { user: null, signIn: signInMode });
-        queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' });
+        await queryClient.resetQueries({ predicate: notSession });
       },
     }),
     [data, signInMode, isPending, isError, queryClient],

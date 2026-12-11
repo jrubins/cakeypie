@@ -60,7 +60,8 @@ const toThing = (row: ThingRow): Thing => ({
 /**
  * Debates, the things in them, and votes. Debates and things are shared by every user; votes
  * are per user. Methods that touch votes take the acting user's ID: it decides which vote is
- * "mine", and votes are only ever written as that user. Nothing reveals how another
+ * "mine" (null for an anonymous reader, who has none), and votes are only ever written as
+ * that user. Nothing reveals how another
  * individual user voted, only totals.
  */
 export function createDebatesService(db: Db) {
@@ -72,13 +73,17 @@ export function createDebatesService(db: Db) {
       things.select('id').include('votes', (votes) => votes.count()),
     );
 
-  /** Things with their tallies and `userId`'s own vote. */
-  const thingsWithTallies = (userId: string) =>
+  /** Things with their tallies and `userId`'s own vote (none for an anonymous reader). */
+  const thingsWithTallies = (userId: string | null) =>
     Thing.include('votes', (votes) =>
       votes.combine({
         a: votes.where({ side: 'a' }).count(),
         b: votes.where({ side: 'b' }).count(),
-        mine: votes.where({ userId }).select('side').limit(1),
+        // An anonymous reader matches no vote (user IDs are never empty).
+        mine: votes
+          .where({ userId: userId ?? '' })
+          .select('side')
+          .limit(1),
       }),
     );
 
@@ -108,7 +113,7 @@ export function createDebatesService(db: Db) {
     return debate;
   }
 
-  async function getThing(userId: string, id: number): Promise<Thing> {
+  async function getThing(userId: string | null, id: number): Promise<Thing> {
     const row = await thingsWithTallies(userId).where({ id }).first();
     if (!row) throw notFound(`Thing ${id} not found`);
     return toThing(row);
@@ -124,11 +129,11 @@ export function createDebatesService(db: Db) {
   }
 
   return {
-    /** Debates with the most things first, then the newest. */
+    /** The newest debates first, so a new one is always listed (the list is capped). */
     async listDebates(): Promise<Debate[]> {
       await ensureOriginal();
       const rows = await debatesWithCounts()
-        .orderBy([(d) => d.things.count().desc(), (d) => d.createdAt.desc(), (d) => d.id.desc()])
+        .orderBy([(d) => d.createdAt.desc(), (d) => d.id.desc()])
         .limit(DEBATES_LIMIT)
         .all();
       return rows.map(toDebate);
@@ -172,7 +177,7 @@ export function createDebatesService(db: Db) {
     },
 
     /** A debate's things, newest first; id breaks ties within the same millisecond. */
-    async listThings(userId: string, slug: string): Promise<Thing[]> {
+    async listThings(userId: string | null, slug: string): Promise<Thing[]> {
       const debate = await findDebate(slug);
       const rows = await thingsWithTallies(userId)
         .where({ debateId: debate.id })

@@ -6,11 +6,11 @@ import {
   DebateSlugParamsSchema,
   ThingIdParamsSchema,
 } from '@app/shared';
-import { currentUserId } from '../../auth/middleware.ts';
+import { currentUserId, optionalUserId } from '../../auth/middleware.ts';
 import { validate } from '../../lib/validate.ts';
 import type { DebatesService } from './debates.service.ts';
 
-/** /debates: debates, the things in them, and their stats. */
+/** /debates: debates, the things in them, and their stats. Reading is public. */
 export function debatesRouter(debates: DebatesService): Router {
   const router = Router();
 
@@ -30,7 +30,7 @@ export function debatesRouter(debates: DebatesService): Router {
 
   router.get('/:slug/things', async (req, res) => {
     const { slug } = validate(DebateSlugParamsSchema, req.params);
-    res.json(await debates.listThings(currentUserId(req), slug));
+    res.json(await debates.listThings(optionalUserId(req), slug));
   });
 
   router.post('/:slug/things', async (req, res) => {
@@ -47,13 +47,13 @@ export function debatesRouter(debates: DebatesService): Router {
   return router;
 }
 
-/** /things: one thing, and the signed-in user's vote on it. */
+/** /things: one thing, and the signed-in user's vote on it. Reading is public. */
 export function thingsRouter(debates: DebatesService): Router {
   const router = Router();
 
   router.get('/:id', async (req, res) => {
     const { id } = validate(ThingIdParamsSchema, req.params);
-    res.json(await debates.getThing(currentUserId(req), id));
+    res.json(await debates.getThing(optionalUserId(req), id));
   });
 
   router.put('/:id/vote', async (req, res) => {

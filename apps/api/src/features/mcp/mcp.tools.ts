@@ -37,7 +37,7 @@ export function createMcpServer(services: McpServices, userId: string): McpServe
     {
       title: 'List debates',
       description:
-        'List the debates (comparisons such as "Cake vs Pie") people vote in, busiest first. ' +
+        'List the debates (comparisons such as "Cake vs Pie") people vote in, newest first. ' +
         'Other tools name a debate by its slug.',
       outputSchema: z.object({ debates: DebateSchema.array() }),
       annotations: { readOnlyHint: true },

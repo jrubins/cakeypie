@@ -111,10 +111,11 @@ Not enforced by tooling, so check yourself:
 - **Data is per user.** Every table holding user data has `userId`. Services take the acting
   user's ID as their first argument and filter every query by it; handlers get it from
   `currentUserId(req)` (REST) or the MCP server's `userId`. Another user's row is a 404, never
-  a 403. Only `/health`, MCP discovery and dev sign-in are public.
-- **Debates are the exception:** debates and things are shared by everyone (they record
-  `createdById`, but anyone signed in can read them and add to them); votes are per user
-  (`userId`), and a user's own vote is the only per-user data the API returns (`myVote`).
+  a 403. Only `/health`, MCP discovery, dev sign-in and reading debates are public.
+- **Debates are the exception:** debates and things are shared by everyone. They record
+  `createdById`; anyone can read them, signed in or not (`optionalUser`), and anyone signed
+  in can add to them. Votes are per user (`userId`), and a user's own vote is the only
+  per-user data the API returns (`myVote`).
 - **MCP tools** mirror the REST API: same services, same shared schemas as `inputSchema`. A
   feature an AI assistant should use gets tools in `features/mcp/mcp.tools.ts` and tests in
   `apps/api/test/mcp.test.ts` (connect a real MCP client as a unique user).

@@ -1,6 +1,7 @@
 import type { Debate } from '@app/shared';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
+import { SignInPrompt } from '@/components/sign-in-prompt';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   debatesQueryOptions,
@@ -9,11 +10,15 @@ import {
 } from '@/features/debates/queries';
 import { votes } from '@/features/debates/split';
 import { StartDebateForm } from '@/features/debates/start-debate-form';
+import { useSignInFromHere } from '@/lib/return-to';
+import { useSession } from '@/lib/session';
 
 export function HomePage() {
   const { data: debates } = useSuspenseQuery(debatesQueryOptions);
   const startDebate = useStartDebate();
   const navigate = useNavigate();
+  const { user } = useSession();
+  const signIn = useSignInFromHere();
   const { data: original } = useSuspenseQuery(originalDebateQueryOptions);
   const others = debates.filter((d) => d.id !== original.id);
 
@@ -52,22 +57,28 @@ export function HomePage() {
           <CardDescription>Any two sides. Then add things for people to vote on.</CardDescription>
         </CardHeader>
         <CardContent>
-          <StartDebateForm
-            onSubmit={async (values) => {
-              const debate = await startDebate.mutateAsync(values);
-              await navigate({ to: '/d/$slug', params: { slug: debate.slug } });
-            }}
-          />
-          {startDebate.isError ? (
-            <p role="alert" className="text-destructive mt-3 text-sm">
-              Couldn&rsquo;t start that debate: {startDebate.error.message}
-            </p>
-          ) : null}
+          {user ? (
+            <>
+              <StartDebateForm
+                onSubmit={async (values) => {
+                  const debate = await startDebate.mutateAsync(values);
+                  await navigate({ to: '/d/$slug', params: { slug: debate.slug } });
+                }}
+              />
+              {startDebate.isError ? (
+                <p role="alert" className="text-destructive mt-3 text-sm">
+                  Couldn&rsquo;t start that debate: {startDebate.error.message}
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <SignInPrompt message="Sign in to start a debate." onSignIn={signIn} />
+          )}
         </CardContent>
       </Card>
 
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold">More debates</h2>
+        <h2 className="text-xl font-semibold">Newest debates</h2>
         {others.length === 0 ? (
           <p className="text-muted-foreground text-sm">None yet. Start the first one above.</p>
         ) : (
